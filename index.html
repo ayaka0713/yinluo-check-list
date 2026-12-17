@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>吟珞神探｜每週自主作戰棋盤</title>
+  <!-- iPad 加入主畫面 Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="吟珞作戰棋盤" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#1E2A4A" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            academy: {
+              bg: '#FAF8F3',
+              card: '#FFFFFF',
+              border: '#E6E0D3',
+              navy: '#1E2A4A',
+              navyLight: '#2C3D68',
+              amber: '#D99B26',
+              amberBg: '#FEF7E6',
+              green: '#1F8A5B',
+              greenBg: '#E7F6EE',
+              coral: '#D94F4F',
+              coralBg: '#FDECEC',
+              blue: '#2563EB',
+              blueBg: '#EFF6FF',
+              muted: '#64748B',
+            }
+          },
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #FAF8F3;
+      color: #1E2A4A;
+      overflow-x: hidden;
+      max-width: 100vw;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .safe-top {
+      padding-top: max(12px, env(safe-area-inset-top, 12px));
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="time"] {
+      min-height: 44px;
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.94); opacity: 0.7; }
+      70% { transform: scale(1.02); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.2s ease-out;
+    }
+    @keyframes pulseCoral {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(217, 79, 79, 0.28); }
+      50% { box-shadow: 0 0 0 6px rgba(217, 79, 79, 0); }
+    }
+    .coral-pulse {
+      animation: pulseCoral 2s infinite;
+    }
+    @keyframes violinDoneGlow {
+      0%, 100% { background-color: #E7F6EE; }
+      50% { background-color: #D1F0DF; }
+    }
+    .violin-glow {
+      animation: violinDoneGlow 1.2s ease-in-out 3;
+    }
+    /* 全週總覽緊湊表格：零水平捲軸 */
+    .overview-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+    }
+    .overview-table th,
+    .overview-table td {
+      padding: 6px 2px;
+      text-align: center;
+      word-break: break-word;
+      vertical-align: middle;
+    }
+    .overview-table th:first-child,
+    .overview-table td:first-child {
+      text-align: left;
+      padding-left: 6px;
+      padding-right: 4px;
+      width: 28%;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen pb-10">
+  <div id="app" class="w-full max-w-4xl mx-auto px-3 sm:px-5 safe-top">
+
+    <!-- 頂部資訊與操作列 -->
+    <header class="bg-academy-card border border-academy-border rounded-3xl shadow-sm p-4 sm:p-5 mb-3.5">
+      <div class="flex flex-col gap-3">
+        <!-- 標題與右側精簡操作列 -->
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-academy-navy text-academy-amber flex items-center justify-center shrink-0 shadow-sm text-2xl">
+              🕵️‍♀️
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-lg sm:text-xl font-black tracking-tight text-academy-navy leading-tight truncate">
+                吟珞神探｜每週自主作戰棋盤
+              </h1>
+              <p class="text-xs text-academy-muted mt-0.5 font-medium truncate">
+                把自律變成習慣，把自由留給自己
+              </p>
+            </div>
+          </div>
+
+          <!-- 右側操作按鈕 -->
+          <div class="grid grid-cols-4 md:flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              id="btnToggleView"
+              type="button"
+              class="min-h-[44px] px-2 sm:px-3 rounded-xl border border-academy-border bg-academy-bg hover:bg-stone-200/60 active:scale-[0.97] transition text-[11px] sm:text-xs font-bold text-academy-navy flex items-center justify-center gap-1 whitespace-nowrap"
+            >
+              <span id="viewBtnIcon">🗺️</span>
+              <span id="viewBtnText">全週總覽</span>
+            </button>
+
+            <button
+              id="btnCopyReport"
+              type="button"
+              class="min-h-[44px] px-2 sm:px-3 rounded-xl border border-academy-border bg-academy-bg hover:bg-stone-200/60 active:scale-[0.97] transition text-[11px] sm:text-xs font-bold text-academy-navy flex items-center justify-center gap-1 whitespace-nowrap"
+            >
+              <span>📋</span>
+              <span>戰報</span>
+            </button>
+
+            <button
+              id="btnQuickSync"
+              type="button"
+              class="min-h-[44px] px-2 sm:px-3 rounded-xl border border-blue-200 bg-academy-blueBg hover:bg-blue-100 active:scale-[0.97] transition text-[11px] sm:text-xs font-bold text-academy-blue flex items-center justify-center gap-1 whitespace-nowrap"
+            >
+              <span id="syncDot" class="w-2 h-2 rounded-full bg-academy-green inline-block shrink-0"></span>
+              <span>🔄 同步</span>
+            </button>
+
+            <button
+              id="btnOpenParentLock"
+              type="button"
+              class="min-h-[44px] px-2 sm:px-3 rounded-xl border border-academy-border bg-white hover:bg-stone-50 active:scale-[0.97] transition text-[11px] sm:text-xs font-bold text-academy-navy flex items-center justify-center gap-1 whitespace-nowrap"
+            >
+              <span>🔒</span>
+              <span class="hidden sm:inline">家長設定</span>
+              <span class="sm:hidden">家長</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 週次切換器 -->
+        <div class="pt-3 border-t border-academy-border flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center justify-between w-full sm:w-auto gap-1.5 sm:gap-2">
+            <button
+              id="btnPrevWeek"
+              type="button"
+              aria-label="上一週"
+              class="min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-academy-border bg-white hover:bg-stone-50 active:scale-[0.96] text-xs font-black text-academy-navy"
+            >
+              &lt;
+            </button>
+            <div class="px-3 py-2 rounded-xl bg-academy-bg border border-academy-border text-xs sm:text-sm font-black text-academy-navy tabular-nums text-center flex-1 sm:flex-initial">
+              <span id="weekRangeText">--/-- ～ --/--</span>
+            </div>
+            <button
+              id="btnNextWeek"
+              type="button"
+              aria-label="下一週"
+              class="min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-academy-border bg-white hover:bg-stone-50 active:scale-[0.96] text-xs font-black text-academy-navy"
+            >
+              &gt;
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+            <span id="syncStatusPill" class="text-[11px] font-bold text-academy-muted bg-stone-100 border border-academy-border px-2.5 py-1 rounded-full">
+              暫存本地
+            </span>
+            <button
+              id="btnGoToday"
+              type="button"
+              class="min-h-[38px] px-3 rounded-xl bg-academy-navy/10 hover:bg-academy-navy/15 text-academy-navy text-xs font-bold transition"
+            >
+              回到今天
+            </button>
+          </div>
+        </div>
+
+        <!-- 本週全勤進度條 -->
+        <div class="bg-academy-bg rounded-2xl p-3 border border-academy-border/80">
+          <div class="flex flex-wrap items-center justify-between gap-1 text-xs font-bold mb-1.5">
+            <span class="text-academy-navy">本週全勤進度</span>
+            <span id="weekProgressLabel" class="text-academy-green font-black tabular-nums">已完成 0 / 應完成 0 項（0%）</span>
+          </div>
+          <div class="w-full h-3 rounded-full bg-stone-200 overflow-hidden">
+            <div id="weekProgressBar" class="h-full bg-academy-green rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <p id="weekEncourageText" class="text-[11px] font-medium text-academy-muted mt-1.5">
+            繼續保持節奏，每一小格都是自由的累積！
+          </p>
+        </div>
+
+        <!-- 每週全勤 1 小時平板時間兌換橫幅（100% 時浮現） -->
+        <div id="fullAttendanceBanner" class="hidden"></div>
+      </div>
+    </header>
+
+    <!-- 固定 7 日標籤按鈕：六 日 一 二 三 四 五 -->
+    <nav id="dayTabs" aria-label="星期切換" class="grid grid-cols-7 gap-1 sm:gap-2 mb-3.5"></nav>
+
+    <!-- 主視圖 1：當日 7 大任務模組 -->
+    <main id="viewDaily" class="space-y-3.5"></main>
+
+    <!-- 主視圖 2：全週總覽（嚴格零水平捲軸） -->
+    <section id="viewOverview" class="hidden space-y-3.5"></section>
+  </div>
+
+  <!-- Toast 輕量提示 -->
+  <div
+    id="toast"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-200 max-w-[92vw]"
+  >
+    <div class="px-4 py-2.5 rounded-2xl shadow-lg bg-academy-navy text-white text-xs sm:text-sm font-bold flex items-center gap-2">
+      <span id="toastIcon">✅</span>
+      <span id="toastText">已完成</span>
+    </div>
+  </div>
+
+  <!-- Modal 1：家長 4 位數密碼鎖 -->
+  <div id="pinModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+    <div class="bg-white border border-academy-border rounded-3xl shadow-2xl w-full max-w-xs p-5 animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-black text-academy-navy flex items-center gap-1.5">
+          <span>🔒</span>
+          <span>家長驗證</span>
+        </h2>
+        <button id="btnClosePin" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-academy-bg text-academy-navy font-bold">✕</button>
+      </div>
+      <p class="text-xs text-academy-muted mb-3">請輸入 4 位數驗證碼以開啟管理面板</p>
+
+      <input
+        id="pinInput"
+        type="password"
+        inputmode="numeric"
+        maxlength="4"
+        autocomplete="off"
+        aria-label="輸入 4 位數驗證碼"
+        class="w-full min-h-[48px] rounded-2xl border-2 border-academy-border bg-academy-bg text-center text-2xl font-black tracking-[0.6em] text-academy-navy focus:outline-none focus:border-academy-navy mb-2"
+      />
+      <p id="pinError" class="text-xs font-bold text-academy-coral min-h-[18px] text-center mb-2"></p>
+
+      <!-- 螢幕數字鍵盤（適合 iPad） -->
+      <div class="grid grid-cols-3 gap-2 mb-3">
+        <button type="button" data-pin-key="1" class="min-h-[48px] rounded-2xl bg-academy-bg hover:bg-stone-200/70 active:scale-95 text-lg font-black text-academy-navy">1</button>
+        <button type="button" data-pin-key="2" class="min-h-[48px] rounded-2xl bg-academy-bg hover:bg-stone-200/70 active:scale-95 text-lg font-black text-academy-navy">2</button>
+        <button type="button" data-pin-key="3" class="min-h-[48px] rounded-2xl bg-academy-bg hover:bg-stone-200/70 active:scale-95 text-lg font-black text-academy-navy">3</button>
+        <button type="button" data-pin-key="4" class="min-h-[48px] rounded-2xl bg-academy-bg hover:bg-stone-200/70 active:scale-95 text-lg font-black text-academy-navy">4</button>
+        <button type="button" data-pin-key="5" class="min-h-[48px] rounded-2xl bg-academy-bg hover:bg-stone-200/70 active:scale-95 text-lg font-black text-academy-navy">5</button>
+        <button type="button" data-pin-key="6" class="min-h-[48px] rounded-2xl bg-academy-bg hover:bg-stone-200/70 active:scale-95 text-lg font-black text-academy-navy">6</button>
+        <button type="button" data-pin-key="7" class="min-h-[48px] rounded-2xl bg-academy-bg hover:bg-stone-200/70 active:scale-95 text-lg font-black text-academy-navy">7</button>
+        <button type="button" data-pin-key="8" class="min-h-[48px] rounded-2xl bg-academy-bg hover:bg-stone-200/70 active:scale-95 text-lg font-black text-academy-navy">8</button>
+        <button type="button" data-pin-key="9" class="min-h-[48px] rounded-2xl bg-academy-bg hover:bg-stone-200/70 active:scale-95 text-lg font-black text-academy-navy">9</button>
+        <button type="button" data-pin-key="clear" class="min-h-[48px] rounded-2xl bg-stone-100 hover:bg-stone-200 active:scale-95 text-xs font-black text-academy-muted">清除</button>
+        <button type="button" data-pin-key="0" class="min-h-[48px] rounded-2xl bg-academy-bg hover:bg-stone-200/70 active:scale-95 text-lg font-black text-academy-navy">0</button>
+        <button type="button" data-pin-key="back" class="min-h-[48px] rounded-2xl bg-stone-100 hover:bg-stone-200 active:scale-95 text-sm font-black text-academy-navy">⌫</button>
+      </div>
+
+      <button id="btnSubmitPin" type="button" class="w-full min-h-[48px] rounded-2xl bg-academy-navy text-white font-black text-sm hover:bg-academy-navyLight active:scale-[0.98] transition">
+        確認解鎖
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal 2：家長管理面板 -->
+  <div id="parentModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+    <div id="parentModalContent" class="bg-white border border-academy-border rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 animate-pop space-y-5"></div>
+  </div>
+
+  <!-- Modal 3：每週全勤 1 小時平板時間兌換卡 -->
+  <div id="rewardModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-[3px] p-4">
+    <div class="w-full max-w-md max-h-[92vh] overflow-y-auto animate-pop">
+      <div class="bg-gradient-to-br from-amber-50 via-white to-emerald-50 border-4 border-academy-amber rounded-3xl shadow-2xl overflow-hidden">
+        <div class="bg-academy-navy text-white px-5 py-4 text-center">
+          <div class="text-3xl mb-1">🏆</div>
+          <h2 class="text-lg sm:text-xl font-black tracking-wide">吟珞神探｜全勤專屬兌換卡</h2>
+          <p class="text-xs text-amber-200 font-bold mt-0.5">每週自主作戰 100% 達成憑證</p>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <div class="rounded-2xl bg-academy-amberBg border-2 border-dashed border-academy-amber p-4 text-center">
+            <span class="block text-xs font-bold text-amber-800 mb-1">專屬獎勵內容</span>
+            <p class="text-xl sm:text-2xl font-black text-academy-navy">自由平板時間 1 小時</p>
+          </div>
+
+          <div class="space-y-2.5 text-sm bg-white rounded-2xl p-4 border border-academy-border">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-academy-muted">適用週次</span>
+              <span id="voucherWeekRange" class="text-xs sm:text-sm font-black text-academy-navy tabular-nums">--</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-academy-muted">達成率</span>
+              <span id="voucherRate" class="text-xs sm:text-sm font-black text-academy-green tabular-nums">100%</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-academy-muted">唯一兌換序號</span>
+              <span id="voucherCode" class="text-xs sm:text-sm font-mono font-black text-academy-navy bg-academy-bg px-2 py-0.5 rounded-lg border border-academy-border">--</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-academy-muted">領取時間</span>
+              <span id="voucherTime" class="text-xs sm:text-sm font-bold text-academy-navy tabular-nums">--</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-academy-border">
+              <span class="text-xs font-bold text-academy-muted">兌換狀態</span>
+              <span id="voucherStatus" class="text-xs font-black px-2.5 py-1 rounded-full bg-academy-amberBg text-amber-800 border border-amber-300">待截圖兌換</span>
+            </div>
+          </div>
+
+          <p class="text-center text-xs sm:text-sm font-black text-academy-green bg-academy-greenBg border border-emerald-200 rounded-xl px-3 py-2.5">
+            請直接截圖此畫面傳給媽媽即可兌換！
+          </p>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              id="btnToggleRedeem"
+              type="button"
+              class="min-h-[48px] px-3 rounded-2xl bg-academy-green text-white font-bold text-xs sm:text-sm hover:opacity-95 active:scale-[0.98] transition"
+            >
+              標記已截圖／已兌換
+            </button>
+            <button
+              id="btnCloseReward"
+              type="button"
+              class="min-h-[48px] px-3 rounded-2xl bg-white border border-academy-border text-academy-navy font-bold text-xs sm:text-sm hover:bg-stone-50 active:scale-[0.98] transition"
+            >
+              關閉視窗
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 一、 正式預設常數與狀態
+     *************************************************************************/
+    const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw9KB8ZS-fLndh_YNTwaMf9hBGebMVSFmSuvqMDffPDKY_ps4r7zFR56c7EvVEjuM1Z/exec';
+    const PARENT_PIN = '0109';
+    const STORAGE_KEY_SETTINGS = 'yinluo_board_settings_v2';
+    const STORAGE_KEY_WEEKS_PREFIX = 'yinluo_board_week_';
+
+    // 固定由週六（offset 0）開始到週五（offset 6）
+    const DAY_DEFS = [
+      { offset: 0, short: '六', label: '週六', tag: '心夢想' },
+      { offset: 1, short: '日', label: '週日', tag: '主攻' },
+      { offset: 2, short: '一', label: '週一', tag: '' },
+      { offset: 3, short: '二', label: '週二', tag: '' },
+      { offset: 4, short: '三', label: '週三', tag: '訂正' },
+      { offset: 5, short: '四', label: '週四', tag: '' },
+      { offset: 6, short: '五', label: '週五', tag: '實體卷' },
+    ];
+
+    const HEART_DREAM_ITEMS = [
+      { key: 'sat_zh', label: '國文講義（週六）', dayOffset: 0 },
+      { key: 'sat_math', label: '數學講義（週六）', dayOffset: 0 },
+      { key: 'sun_zh_paper', label: '國文練習卷（週日）', dayOffset: 1 },
+      { key: 'sun_zh_read', label: '國文閱讀本（週日）', dayOffset: 1 },
+      { key: 'sun_math_paper', label: '數學練習卷（週日）', dayOffset: 1 },
+      { key: 'sun_eng_gram', label: '英文 A++ 文法（週日）', dayOffset: 1 },
+      { key: 'wed_eng_vocab', label: '英文背單字（週三）', dayOffset: 4 },
+      { key: 'wed_eng_paper', label: '英文練習卷（週三）', dayOffset: 4 },
+    ];
+
+    const state = {
+      view: 'daily', // 'daily' | 'overview'
+      weekStart: getSaturdayOf(new Date()),
+      selectedOffset: getTodayOffset(),
+      weekObj: null,
+      settings: loadSettings(),
+      syncStatus: 'local', // 'local' | 'synced' | 'error'
+      violinTimer: {
+        running: false,
+        secondsLeft: 15 * 60,
+        intervalId: null,
+        justFinished: false,
+      },
+      toastTimer: null,
+    };
+
+    /*************************************************************************
+     * 二、 日期工具
+     *************************************************************************/
+    function toYMD(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseYMD(ymd) {
+      const [y, m, d] = ymd.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDays(ymd, delta) {
+      const dt = parseYMD(ymd);
+      dt.setDate(dt.getDate() + delta);
+      return toYMD(dt);
+    }
+
+    function getSaturdayOf(date) {
+      const dt = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      const jsDay = dt.getDay(); // 0=日, 6=六
+      const diff = (jsDay + 1) % 7; // 六=0, 日=1, 一=2...五=6
+      dt.setDate(dt.getDate() - diff);
+      return toYMD(dt);
+    }
+
+    function getTodayOffset() {
+      return (new Date().getDay() + 1) % 7;
+    }
+
+    function formatMD(ymd) {
+      const [, m, d] = ymd.split('-');
+      return `${Number(m)}/${Number(d)}`;
+    }
+
+    function getWeekRangeText(weekStart) {
+      const end = addDays(weekStart, 6);
+      return `${formatMD(weekStart)}（六）～ ${formatMD(end)}（五）`;
+    }
+
+    function normalizeSlashDate(str) {
+      const clean = String(str || '').trim().replace(/-/g, '/');
+      const m = clean.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/);
+      if (!m) return '';
+      return `${m[1]}/${String(m[2]).padStart(2, '0')}/${String(m[3]).padStart(2, '0')}`;
+    }
+
+    function ymdToSlash(ymd) {
+      return String(ymd || '').replace(/-/g, '/');
+    }
+
+    function nowTimeHHMM() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    /*************************************************************************
+     * 三、 本機儲存（localStorage）
+     *************************************************************************/
+    function loadSettings() {
+      const defaults = {
+        scriptUrl: DEFAULT_SCRIPT_URL,
+        lastSyncAt: '',
+        lastSyncMsg: '尚未同步',
+      };
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_SETTINGS);
+        if (!raw) return defaults;
+        return Object.assign(defaults, JSON.parse(raw));
+      } catch (e) {
+        return defaults;
+      }
+    }
+
+    function saveSettings() {
+      try {
+        localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(state.settings));
+      } catch (e) {
+        // 忽略無痕模式儲存限制
+      }
+    }
+
+    function createEmptyDay() {
+      return {
+        // 1. 心夢想作業
+        sat_zh: false,
+        sat_math: false,
+        sat_corrected: false,
+        sun_zh_paper: false,
+        sun_zh_read: false,
+        sun_math_paper: false,
+        sun_eng_gram: false,
+        sun_corrected: false,
+        wed_eng_vocab: false,
+        wed_eng_paper: false,
+        // 2. 學校作業
+        school_hw: false,
+        // 3. 豬探長系列
+        pig_zh_done: false,
+        pig_zh_source: 'manual',
+        pig_math_done: false,
+        pig_math_source: 'manual',
+        pig_math_paper: false,
+        pig_eng_listen: false,
+        pig_eng_paper: false,
+        // 4. 小提琴
+        violin: false,
+        // 5. 時間與專注
+        est_finish: '',
+        act_finish: '',
+        distractions: 0,
+        distractions_source: 'manual',
+        burpees_done: false,
+        // 6. 自我檢查
+        self_check: false,
+        // 7. 自律防線
+        line_2130: false,
+        line_2200: false,
+      };
+    }
+
+    function createEmptyWeek(weekStart) {
+      const days = {};
+      for (let i = 0; i < 7; i++) {
+        days[addDays(weekStart, i)] = createEmptyDay();
+      }
+      const heartTimes = {};
+      HEART_DREAM_ITEMS.forEach((it) => {
+        heartTimes[it.key] = { est: '', act: '' };
+      });
+      return {
+        weekStart,
+        days,
+        heartTimes,
+        voucher: {
+          code: `YL-${weekStart.replace(/-/g, '')}-1H`,
+          claimedAt: '',
+          redeemed: false,
+        },
+      };
+    }
+
+    function loadWeek(weekStart) {
+      const key = STORAGE_KEY_WEEKS_PREFIX + weekStart;
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return createEmptyWeek(weekStart);
+        const parsed = JSON.parse(raw);
+        const base = createEmptyWeek(weekStart);
+        Object.keys(base.days).forEach((ymd) => {
+          if (parsed.days && parsed.days[ymd]) {
+            base.days[ymd] = Object.assign(base.days[ymd], parsed.days[ymd]);
+          }
+        });
+        if (parsed.heartTimes) {
+          HEART_DREAM_ITEMS.forEach((it) => {
+            if (parsed.heartTimes[it.key]) {
+              base.heartTimes[it.key] = Object.assign({ est: '', act: '' }, parsed.heartTimes[it.key]);
+            }
+          });
+        }
+        if (parsed.voucher) {
+          base.voucher = Object.assign(base.voucher, parsed.voucher);
+        }
+        return base;
+      } catch (e) {
+        return createEmptyWeek(weekStart);
+      }
+    }
+
+    function saveWeek() {
+      const key = STORAGE_KEY_WEEKS_PREFIX + state.weekStart;
+      try {
+        localStorage.setItem(key, JSON.stringify(state.weekObj));
+      } catch (e) {
+        // 忽略無痕模式儲存限制
+      }
+    }
+
+    function getDay(offset) {
+      const ymd = addDays(state.weekStart, offset);
+      if (!state.weekObj.days[ymd]) {
+        state.weekObj.days[ymd] = createEmptyDay();
+      }
+      return state.weekObj.days[ymd];
+    }
+
+    /*************************************************************************
+     * 四、 任務進度計算
+     *************************************************************************/
+    function getRequiredChecklistKeys(offset) {
+      const keys = [];
+      if (offset === 0) keys.push('sat_zh', 'sat_math');
+      if (offset === 1) keys.push('sun_zh_paper', 'sun_zh_read', 'sun_math_paper', 'sun_eng_gram', 'pig_eng_listen');
+      if (offset >= 2 && offset <= 5) {
+        keys.push('school_hw', 'pig_zh_done', 'pig_math_done', 'pig_eng_listen');
+        if (offset === 4) keys.push('sat_corrected', 'sun_corrected', 'wed_eng_vocab', 'wed_eng_paper');
+      }
+      if (offset === 6) keys.push('school_hw', 'pig_math_paper', 'pig_eng_paper');
+      keys.push('violin', 'self_check', 'line_2130', 'line_2200');
+      return keys;
+    }
+
+    function getDayProgress(offset) {
+      const d = getDay(offset);
+      const keys = getRequiredChecklistKeys(offset);
+      let done = 0;
+      keys.forEach((k) => {
+        if (d[k]) done++;
+      });
+      return { done, total: keys.length };
+    }
+
+    function getWeekProgress() {
+      let done = 0;
+      let total = 0;
+      for (let i = 0; i < 7; i++) {
+        const p = getDayProgress(i);
+        done += p.done;
+        total += p.total;
+      }
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      return { done, total, pct };
+    }
+
+    /*************************************************************************
+     * 五、 Toast 與音效提示
+     *************************************************************************/
+    function showToast(text, icon = '✅') {
+      const el = document.getElementById('toast');
+      document.getElementById('toastIcon').textContent = icon;
+      document.getElementById('toastText').textContent = text;
+      el.classList.remove('opacity-0', 'translate-y-3');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-3');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    function playSoftChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const notes = [523.25, 659.25, 783.99];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.08, ctx.currentTime + idx * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.16 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.16);
+          osc.stop(ctx.currentTime + idx * 0.16 + 0.38);
+        });
+      } catch (e) {
+        // 靜音環境略過
+      }
+    }
+
+    /*************************************************************************
+     * 六、 小提琴 15 分鐘倒數計時器
+     *************************************************************************/
+    function formatTimer(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function toggleViolinTimer() {
+      const t = state.violinTimer;
+      if (t.running) {
+        clearInterval(t.intervalId);
+        t.running = false;
+        t.intervalId = null;
+        renderAll();
+        return;
+      }
+      if (t.secondsLeft <= 0) t.secondsLeft = 15 * 60;
+      t.running = true;
+      t.justFinished = false;
+      t.intervalId = setInterval(() => {
+        t.secondsLeft -= 1;
+        if (t.secondsLeft <= 0) {
+          t.secondsLeft = 0;
+          t.running = false;
+          t.justFinished = true;
+          clearInterval(t.intervalId);
+          t.intervalId = null;
+          getDay(state.selectedOffset).violin = true;
+          saveWeek();
+          playSoftChime();
+          showToast('太棒了！小提琴 15 分鐘完成，已自動打勾！', '🎻');
+          renderAll();
+          return;
+        }
+        const display = document.getElementById('violinTimerText');
+        if (display) display.textContent = formatTimer(t.secondsLeft);
+      }, 1000);
+      renderAll();
+    }
+
+    function resetViolinTimer() {
+      const t = state.violinTimer;
+      if (t.intervalId) clearInterval(t.intervalId);
+      t.running = false;
+      t.intervalId = null;
+      t.secondsLeft = 15 * 60;
+      t.justFinished = false;
+      renderAll();
+    }
+
+    /*************************************************************************
+     * 七、 雲端同步（Google Apps Script）
+     *************************************************************************/
+    function updateSyncUI() {
+      const dot = document.getElementById('syncDot');
+      const pill = document.getElementById('syncStatusPill');
+      if (state.syncStatus === 'synced') {
+        dot.className = 'w-2 h-2 rounded-full bg-academy-green inline-block shrink-0';
+        pill.textContent = state.settings.lastSyncAt ? `已同步 ${state.settings.lastSyncAt}` : '已同步';
+        pill.className = 'text-[11px] font-bold text-academy-green bg-academy-greenBg border border-emerald-200 px-2.5 py-1 rounded-full';
+      } else if (state.syncStatus === 'error') {
+        dot.className = 'w-2 h-2 rounded-full bg-academy-amber inline-block shrink-0';
+        pill.textContent = '離線暫存';
+        pill.className = 'text-[11px] font-bold text-amber-800 bg-academy-amberBg border border-amber-200 px-2.5 py-1 rounded-full';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400 inline-block shrink-0';
+        pill.textContent = '暫存本地';
+        pill.className = 'text-[11px] font-bold text-academy-muted bg-stone-100 border border-academy-border px-2.5 py-1 rounded-full';
+      }
+    }
+
+    async function pullFromCloud(silent = false) {
+      const url = state.settings.scriptUrl || DEFAULT_SCRIPT_URL;
+      const endpoint = `${url}?action=getChecklist`;
+      try {
+        const res = await fetch(endpoint, { method: 'GET' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        let merged = 0;
+
+        if (data && Array.isArray(data.records)) {
+          data.records.forEach((rec) => {
+            const normDate = normalizeSlashDate(rec.date);
+            if (!normDate) return;
+            const ymd = normDate.replace(/\//g, '-');
+            if (!state.weekObj.days[ymd]) return;
+            const local = state.weekObj.days[ymd];
+            const task = String(rec.task || '').trim();
+            const isDone = rec.done === true || String(rec.done).toUpperCase() === 'TRUE';
+
+            if (task === '國文：互動式頁面' && isDone && local.pig_zh_source !== 'parent') {
+              if (!local.pig_zh_done) merged++;
+              local.pig_zh_done = true;
+              local.pig_zh_source = 'auto';
+            } else if (task === '數學：互動破案' && isDone && local.pig_math_source !== 'parent') {
+              if (!local.pig_math_done) merged++;
+              local.pig_math_done = true;
+              local.pig_math_source = 'auto';
+            } else if (task === '英文：聽英文' && isDone) {
+              if (!local.pig_eng_listen) merged++;
+              local.pig_eng_listen = true;
+            } else if (task === '小提琴練琴 15 分鐘' && isDone) {
+              if (!local.violin) merged++;
+              local.violin = true;
+            } else if (task === '學校作業' && isDone) {
+              if (!local.school_hw) merged++;
+              local.school_hw = true;
+            }
+
+            if (typeof rec.distractions === 'number' && local.distractions_source !== 'parent') {
+              if (rec.distractions > (local.distractions || 0)) {
+                local.distractions = rec.distractions;
+                local.distractions_source = 'auto';
+                merged++;
+              }
+            }
+          });
+        }
+        state.syncStatus = 'synced';
+        state.settings.lastSyncAt = nowTimeHHMM();
+        state.settings.lastSyncMsg = `拉取成功（更新 ${merged} 項）`;
+        saveSettings();
+        saveWeek();
+        renderAll();
+        if (!silent) {
+          showToast(merged > 0 ? `已同步並更新 ${merged} 項雲端紀錄！` : '同步完成，目前無新的雲端項目', '🔄');
+        }
+        return true;
+      } catch (err) {
+        state.syncStatus = 'error';
+        state.settings.lastSyncMsg = '離線暫存（尚未連上後台）';
+        saveSettings();
+        updateSyncUI();
+        if (!silent) {
+          showToast('目前為離線暫存模式，資料已安全保留於本機', 'ℹ️');
+        }
+        return false;
+      }
+    }
+
+    async function pushToCloud(silent = false) {
+      const url = state.settings.scriptUrl || DEFAULT_SCRIPT_URL;
+      const weekRange = `${ymdToSlash(state.weekStart)}～${ymdToSlash(addDays(state.weekStart, 6))}`;
+      const records = [];
+
+      DAY_DEFS.forEach((def) => {
+        const ymd = addDays(state.weekStart, def.offset);
+        const slashDate = ymdToSlash(ymd);
+        const d = getDay(def.offset);
+
+        if (def.offset >= 2 && def.offset <= 5) {
+          if (d.pig_zh_done) {
+            records.push({
+              week: weekRange,
+              date: slashDate,
+              day: def.label,
+              task: '國文：互動式頁面',
+              done: true,
+              time: d.act_finish || '',
+              distractions: Number(d.distractions || 0),
+              note: d.pig_zh_source === 'parent' ? '來源：家長手動補勾' : '來源：作戰棋盤同步',
+            });
+          }
+          if (d.pig_math_done) {
+            records.push({
+              week: weekRange,
+              date: slashDate,
+              day: def.label,
+              task: '數學：互動破案',
+              done: true,
+              time: d.act_finish || '',
+              distractions: Number(d.distractions || 0),
+              note: d.pig_math_source === 'parent' ? '來源：家長手動補勾' : '來源：作戰棋盤同步',
+            });
+          }
+        }
+        if (def.offset >= 1 && def.offset <= 5 && d.pig_eng_listen) {
+          records.push({
+            week: weekRange,
+            date: slashDate,
+            day: def.label,
+            task: '英文：聽英文',
+            done: true,
+            time: d.act_finish || '',
+            distractions: Number(d.distractions || 0),
+            note: '來源：作戰棋盤手動',
+          });
+        }
+        if (def.offset >= 2 && def.offset <= 6 && d.school_hw) {
+          records.push({
+            week: weekRange,
+            date: slashDate,
+            day: def.label,
+            task: '學校作業',
+            done: true,
+            time: d.act_finish || '',
+            distractions: Number(d.distractions || 0),
+            note: '來源：作戰棋盤手動',
+          });
+        }
+        if (d.violin) {
+          records.push({
+            week: weekRange,
+            date: slashDate,
+            day: def.label,
+            task: '小提琴練琴 15 分鐘',
+            done: true,
+            time: '15分鐘',
+            distractions: Number(d.distractions || 0),
+            note: '來源：作戰棋盤手動',
+          });
+        }
+      });
+
+      const payload = { action: 'syncChecklist', records };
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload),
+        });
+        state.syncStatus = 'synced';
+        state.settings.lastSyncAt = nowTimeHHMM();
+        state.settings.lastSyncMsg = `已推送 ${records.length} 筆完成紀錄至試算表`;
+        saveSettings();
+        updateSyncUI();
+        if (!silent) showToast(`已同步 ${records.length} 筆紀錄至試算表！`, '☁️');
+        return true;
+      } catch (err) {
+        state.syncStatus = 'error';
+        state.settings.lastSyncMsg = '推送暫存本地';
+        saveSettings();
+        updateSyncUI();
+        if (!silent) showToast('網路暫時異常，紀錄已保存在本地端', 'ℹ️');
+        return false;
+      }
+    }
+
+    /*************************************************************************
+     * 八、 畫面渲染
+     *************************************************************************/
+    function renderAll() {
+      document.getElementById('weekRangeText').textContent = getWeekRangeText(state.weekStart);
+      updateSyncUI();
+
+      // 進度條
+      const wp = getWeekProgress();
+      document.getElementById('weekProgressLabel').textContent = `已完成 ${wp.done} / 應完成 ${wp.total} 項（${wp.pct}%）`;
+      document.getElementById('weekProgressBar').style.width = `${wp.pct}%`;
+      const encourage = document.getElementById('weekEncourageText');
+      if (wp.pct === 100) {
+        encourage.textContent = '太強了！本週所有任務全數達成，快點擊下方領取 1 小時平板時間兌換卡！';
+      } else if (wp.pct >= 70) {
+        encourage.textContent = '衝刺階段！距離本週全勤獎勵已經非常接近囉！';
+      } else if (wp.pct >= 30) {
+        encourage.textContent = '穩定推進中，守住 21:30 自由時間與 22:00 熄燈！';
+      } else {
+        encourage.textContent = '繼續保持節奏，每一小格都是自由的累積！';
+      }
+
+      // 全勤橫幅
+      const banner = document.getElementById('fullAttendanceBanner');
+      if (wp.pct === 100 && wp.total > 0) {
+        banner.className = 'bg-gradient-to-r from-amber-100 via-amber-50 to-emerald-50 border-2 border-academy-amber rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 animate-pop';
+        banner.innerHTML = `
+          <div class="flex items-center gap-2 text-xs sm:text-sm font-black text-academy-navy">
+            <span class="text-xl">🏆</span>
+            <span>${state.weekObj.voucher.redeemed ? '本週全勤 1 小時平板時間（已兌換）' : '達成全勤！領取 1 小時平板時間'}</span>
+          </div>
+          <button type="button" id="btnOpenReward" class="min-h-[40px] px-4 rounded-xl bg-academy-navy text-amber-300 font-black text-xs hover:bg-academy-navyLight active:scale-[0.97] transition">
+            ${state.weekObj.voucher.redeemed ? '檢視兌換卡' : '領取兌換卡'}
+          </button>
+        `;
+        document.getElementById('btnOpenReward').addEventListener('click', openRewardModal);
+      } else {
+        banner.className = 'hidden';
+        banner.innerHTML = '';
+      }
+
+      // 切換主視圖按鈕文字
+      const viewDaily = document.getElementById('viewDaily');
+      const viewOverview = document.getElementById('viewOverview');
+      const dayTabs = document.getElementById('dayTabs');
+      if (state.view === 'daily') {
+        viewDaily.classList.remove('hidden');
+        viewOverview.classList.add('hidden');
+        dayTabs.classList.remove('hidden');
+        document.getElementById('viewBtnIcon').textContent = '🗺️';
+        document.getElementById('viewBtnText').textContent = '全週總覽';
+        renderDayTabs();
+        renderDailyView();
+      } else {
+        viewDaily.classList.add('hidden');
+        viewOverview.classList.remove('hidden');
+        dayTabs.classList.add('hidden');
+        document.getElementById('viewBtnIcon').textContent = '📋';
+        document.getElementById('viewBtnText').textContent = '返回今日';
+        renderOverviewView();
+      }
+    }
+
+    function renderDayTabs() {
+      const nav = document.getElementById('dayTabs');
+      const todayYmd = toYMD(new Date());
+      nav.innerHTML = DAY_DEFS.map((def) => {
+        const ymd = addDays(state.weekStart, def.offset);
+        const isSelected = state.selectedOffset === def.offset;
+        const isToday = ymd === todayYmd;
+        const p = getDayProgress(def.offset);
+        const allDone = p.done === p.total && p.total > 0;
+        const cls = isSelected
+          ? 'bg-academy-navy text-white border-academy-navy shadow-sm'
+          : 'bg-white text-academy-navy border-academy-border hover:bg-stone-50';
+        return `
+          <button type="button" data-offset="${def.offset}" class="min-h-[60px] rounded-2xl border p-1.5 flex flex-col items-center justify-center gap-0.5 transition active:scale-[0.96] ${cls}">
+            <span class="text-[11px] sm:text-xs font-black leading-none">${def.short}${isToday ? '·今' : ''}</span>
+            <span class="text-[10px] ${isSelected ? 'text-amber-200' : 'text-academy-muted'} tabular-nums leading-none">${formatMD(ymd)}</span>
+            <span class="text-[10px] font-bold mt-0.5 leading-none ${allDone ? (isSelected ? 'text-emerald-300' : 'text-academy-green') : (isSelected ? 'text-white/80' : 'text-academy-muted')}">
+              ${allDone ? '✓' : `${p.done}/${p.total}`}
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      nav.querySelectorAll('button[data-offset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.selectedOffset = Number(btn.dataset.offset);
+          renderAll();
+        });
+      });
+    }
+
+    function checkRowHTML(field, title, subtitle = '', badgeHTML = '', checked = false) {
+      return `
+        <button
+          type="button"
+          data-toggle-field="${field}"
+          class="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition active:scale-[0.99] ${
+            checked
+              ? 'bg-academy-greenBg border-emerald-300 text-emerald-950'
+              : 'bg-academy-bg/60 border-academy-border hover:bg-stone-100 text-academy-navy'
+          }"
+        >
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-sm font-bold ${checked ? 'line-through decoration-emerald-700/60' : ''}">${title}</span>
+              ${badgeHTML}
+            </div>
+            ${subtitle ? `<p class="text-[11px] text-academy-muted mt-0.5">${subtitle}</p>` : ''}
+          </div>
+          <span class="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 text-sm font-black border-2 transition ${
+            checked
+              ? 'bg-academy-green border-academy-green text-white'
+              : 'bg-white border-stone-300 text-transparent'
+          }">✓</span>
+        </button>
+      `;
+    }
+
+    function renderDailyView() {
+      const container = document.getElementById('viewDaily');
+      const offset = state.selectedOffset;
+      const def = DAY_DEFS[offset];
+      const d = getDay(offset);
+      const ymd = addDays(state.weekStart, offset);
+      const cards = [];
+
+      // 模組 1：心夢想作業
+      const hdRows = [];
+      if (offset === 0) {
+        hdRows.push(checkRowHTML('sat_zh', '國文講義（週六進度）', '完成後記得到下方記錄預估與完成時間', '', d.sat_zh));
+        hdRows.push(checkRowHTML('sat_math', '數學講義（週六進度）', '完成後記得到下方記錄預估與完成時間', '', d.sat_math));
+      } else if (offset === 1) {
+        hdRows.push(checkRowHTML('sun_zh_paper', '國文練習卷', '', '', d.sun_zh_paper));
+        hdRows.push(checkRowHTML('sun_zh_read', '國文閱讀本', '', '', d.sun_zh_read));
+        hdRows.push(checkRowHTML('sun_math_paper', '數學練習卷', '', '', d.sun_math_paper));
+        hdRows.push(checkRowHTML('sun_eng_gram', '英文 A++ 文法作業', '', '', d.sun_eng_gram));
+      } else if (offset === 4) {
+        hdRows.push(checkRowHTML('sat_corrected', '週六講義訂正（國＋數）', '回頭確認紅筆錯題已完全弄懂', '', d.sat_corrected));
+        hdRows.push(checkRowHTML('sun_corrected', '週日考卷／閱讀／文法訂正', '', '', d.sun_corrected));
+        hdRows.push(checkRowHTML('wed_eng_vocab', '英文背單字', '', '', d.wed_eng_vocab));
+        hdRows.push(checkRowHTML('wed_eng_paper', '英文練習卷', '', '', d.wed_eng_paper));
+      }
+      if (hdRows.length > 0) {
+        cards.push(`
+          <section class="bg-academy-card border border-academy-border rounded-3xl p-4 shadow-sm space-y-2.5">
+            <h2 class="text-sm font-black text-academy-navy flex items-center justify-between">
+              <span>📚 1. 心夢想作業（${def.label} ${formatMD(ymd)}）</span>
+              <span class="text-[11px] font-bold text-amber-800 bg-academy-amberBg px-2 py-0.5 rounded-full">固定節奏</span>
+            </h2>
+            <div class="space-y-2">${hdRows.join('')}</div>
+          </section>
+        `);
+      }
+
+      // 模組 2：學校作業
+      if (offset >= 2 && offset <= 6) {
+        cards.push(`
+          <section class="bg-academy-card border border-academy-border rounded-3xl p-4 shadow-sm space-y-2.5">
+            <h2 class="text-sm font-black text-academy-navy">🏫 2. 學校作業</h2>
+            ${checkRowHTML('school_hw', '學校當日功課＋聯絡簿造句', '完成當日學校作業並核對聯絡簿', '', d.school_hw)}
+          </section>
+        `);
+      }
+
+      // 模組 3：豬探長系列
+      const pigRows = [];
+      if (offset === 0) {
+        pigRows.push(`<div class="text-xs font-bold text-academy-muted bg-stone-100 rounded-2xl px-3.5 py-3 text-center">週六：心夢想上課＆週考日（豬探長互動休兵）</div>`);
+      } else if (offset === 1) {
+        pigRows.push(checkRowHTML('pig_eng_listen', '英文：聽英文練習', '培養語感與聽力習慣', '', d.pig_eng_listen));
+      } else if (offset >= 2 && offset <= 5) {
+        const zhBadge = d.pig_zh_source === 'auto'
+          ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">🤖 已自動破案</span>'
+          : d.pig_zh_source === 'parent'
+          ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">家長補勾</span>'
+          : '';
+        const mathBadge = d.pig_math_source === 'auto'
+          ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">🤖 已自動破案</span>'
+          : d.pig_math_source === 'parent'
+          ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">家長補勾</span>'
+          : '';
+        pigRows.push(checkRowHTML('pig_zh_done', '國文：《科舉大富翁》或互動式頁面', '完成當日題目後台自動打勾，亦可手動切換', zhBadge, d.pig_zh_done));
+        pigRows.push(checkRowHTML('pig_math_done', '數學：互動破案闖關', '完成當日題目後台自動打勾，亦可手動切換', mathBadge, d.pig_math_done));
+        pigRows.push(checkRowHTML('pig_eng_listen', '英文：聽英文練習', '', '', d.pig_eng_listen));
+      } else if (offset === 6) {
+        pigRows.push(checkRowHTML('pig_math_paper', '數學：週五實體卷 1 張', '紙本動筆計算，完成後手動打勾', '', d.pig_math_paper));
+        pigRows.push(checkRowHTML('pig_eng_paper', '英文：週五實體卷 1 張', '單字文法手寫，完成後手動打勾', '', d.pig_eng_paper));
+      }
+      cards.push(`
+        <section class="bg-academy-card border border-academy-border rounded-3xl p-4 shadow-sm space-y-2.5">
+          <h2 class="text-sm font-black text-academy-navy">🕵️ 3. 豬探長系列（互動破案＆實體卷）</h2>
+          <div class="space-y-2">${pigRows.join('')}</div>
+        </section>
+      `);
+
+      // 模組 4：小提琴 15 分鐘
+      const vt = state.violinTimer;
+      cards.push(`
+        <section class="bg-academy-card border border-academy-border rounded-3xl p-4 shadow-sm space-y-3 ${vt.justFinished ? 'violin-glow' : ''}">
+          <h2 class="text-sm font-black text-academy-navy">🎻 4. 琴藝練習</h2>
+          ${checkRowHTML('violin', '小提琴練琴 15 分鐘', '也可直接啟動下方倒數計時，歸零自動打勾', '', d.violin)}
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-academy-bg border border-academy-border rounded-2xl px-3.5 py-2.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-academy-muted">倒數計時</span>
+              <span id="violinTimerText" class="text-xl font-black text-academy-navy tabular-nums">${formatTimer(vt.secondsLeft)}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btnViolinToggle" class="min-h-[42px] px-4 rounded-xl text-xs font-black text-white transition active:scale-95 ${vt.running ? 'bg-academy-amber' : 'bg-academy-navy'}">
+                ${vt.running ? '暫停' : '開始 15 分'}
+              </button>
+              <button type="button" id="btnViolinReset" class="min-h-[42px] px-3 rounded-xl text-xs font-bold bg-white border border-academy-border text-academy-navy">
+                重設
+              </button>
+            </div>
+          </div>
+        </section>
+      `);
+
+      // 模組 5：時間與專注追蹤
+      const overDistraction = Number(d.distractions || 0) > 5;
+      cards.push(`
+        <section class="bg-academy-card border ${overDistraction && !d.burpees_done ? 'border-academy-coral coral-pulse' : 'border-academy-border'} rounded-3xl p-4 shadow-sm space-y-3">
+          <h2 class="text-sm font-black text-academy-navy">⏱️ 5. 時間與專注神探追蹤</h2>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block">
+              <span class="block text-[11px] font-bold text-academy-muted mb-1">預估完成時間</span>
+              <input type="time" data-time-field="est_finish" value="${d.est_finish || ''}" class="w-full rounded-xl border border-academy-border bg-academy-bg px-3 text-sm font-bold text-academy-navy" />
+            </label>
+            <label class="block">
+              <span class="block text-[11px] font-bold text-academy-muted mb-1">實際完成時間</span>
+              <input type="time" data-time-field="act_finish" value="${d.act_finish || ''}" class="w-full rounded-xl border border-academy-border bg-academy-bg px-3 text-sm font-bold text-academy-navy" />
+            </label>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-academy-bg border border-academy-border rounded-2xl px-3.5 py-2.5">
+            <div>
+              <span class="text-xs font-bold text-academy-navy">今日分心次數</span>
+              <span class="text-[11px] text-academy-muted ml-1">（超過 5 次需做波比跳）</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" data-dist-delta="-1" class="min-h-[40px] min-w-[40px] rounded-xl bg-white border border-academy-border text-lg font-black text-academy-navy">-</button>
+              <span class="text-lg font-black tabular-nums min-w-[28px] text-center ${overDistraction ? 'text-academy-coral' : 'text-academy-navy'}">${d.distractions || 0}</span>
+              <button type="button" data-dist-delta="1" class="min-h-[40px] min-w-[40px] rounded-xl bg-white border border-academy-border text-lg font-black text-academy-navy">+</button>
+            </div>
+          </div>
+          ${overDistraction ? `
+            <div class="rounded-2xl bg-academy-coralBg border border-red-200 p-3 space-y-2">
+              <p class="text-xs font-black text-academy-coral">⚡ 分心超過 5 次囉！快起身做 10 下波比跳重啟專注力！</p>
+              ${checkRowHTML('burpees_done', '已完成波比跳 10 下 ⚡', '', '', d.burpees_done)}
+            </div>
+          ` : ''}
+        </section>
+      `);
+
+      // 模組 6：自我檢查
+      cards.push(`
+        <section class="bg-academy-card border border-academy-border rounded-3xl p-4 shadow-sm space-y-2.5">
+          <h2 class="text-sm font-black text-academy-navy">🎒 6. 自我檢查</h2>
+          ${checkRowHTML('self_check', '聯絡簿簽名、整理書包、準備練習服', '睡前準備就緒，明天早晨從容不趕忙', '', d.self_check)}
+        </section>
+      `);
+
+      // 模組 7：自律防線
+      cards.push(`
+        <section class="bg-academy-card border border-academy-border rounded-3xl p-4 shadow-sm space-y-2.5">
+          <h2 class="text-sm font-black text-academy-navy">🌙 7. 自律防線</h2>
+          ${checkRowHTML('line_2130', '21:30 任務結算 → 啟動專屬留白自由時間', '21:30～21:45 放鬆充電時間', '', d.line_2130)}
+          ${checkRowHTML('line_2200', '22:00 準時熄燈就寢', '大腦深度修復與記憶整理', '', d.line_2200)}
+        </section>
+      `);
+
+      container.innerHTML = cards.join('');
+
+      // 綁定勾選事件
+      container.querySelectorAll('button[data-toggle-field]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const field = btn.dataset.toggleField;
+          d[field] = !d[field];
+          if (field === 'pig_zh_done') d.pig_zh_source = 'manual';
+          if (field === 'pig_math_done') d.pig_math_source = 'manual';
+          saveWeek();
+          renderAll();
+          if (d[field]) showToast('已完成一格任務！', '✨');
+        });
+      });
+
+      // 綁定時間欄位
+      container.querySelectorAll('input[data-time-field]').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          d[inp.dataset.timeField] = inp.value;
+          saveWeek();
+        });
+      });
+
+      // 綁定分心計數
+      container.querySelectorAll('button[data-dist-delta]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const delta = Number(btn.dataset.distDelta);
+          d.distractions = Math.max(0, Number(d.distractions || 0) + delta);
+          d.distractions_source = 'manual';
+          if (d.distractions <= 5) d.burpees_done = false;
+          saveWeek();
+          renderAll();
+        });
+      });
+
+      // 小提琴計時器按鈕
+      const btnVT = document.getElementById('btnViolinToggle');
+      const btnVR = document.getElementById('btnViolinReset');
+      if (btnVT) btnVT.addEventListener('click', toggleViolinTimer);
+      if (btnVR) btnVR.addEventListener('click', resetViolinTimer);
+    }
+
+    function renderOverviewView() {
+      const container = document.getElementById('viewOverview');
+      const rows = [
+        { label: '心夢想', fn: (o, d) => o === 0 ? [d.sat_zh, d.sat_math] : o === 1 ? [d.sun_zh_paper, d.sun_zh_read, d.sun_math_paper, d.sun_eng_gram] : o === 4 ? [d.sat_corrected, d.sun_corrected, d.wed_eng_vocab, d.wed_eng_paper] : null },
+        { label: '學校作業', fn: (o, d) => (o >= 2 && o <= 6) ? [d.school_hw] : null },
+        { label: '國文互動', fn: (o, d) => (o >= 2 && o <= 5) ? [d.pig_zh_done] : null },
+        { label: '數學任務', fn: (o, d) => (o >= 2 && o <= 5) ? [d.pig_math_done] : o === 6 ? [d.pig_math_paper] : null },
+        { label: '英文任務', fn: (o, d) => (o >= 1 && o <= 5) ? [d.pig_eng_listen] : o === 6 ? [d.pig_eng_paper] : null },
+        { label: '小提琴', fn: (o, d) => [d.violin] },
+        { label: '自我檢查', fn: (o, d) => [d.self_check] },
+        { label: '21:30', fn: (o, d) => [d.line_2130] },
+        { label: '22:00', fn: (o, d) => [d.line_2200] },
+      ];
+
+      const bodyHTML = rows.map((r) => {
+        const tds = DAY_DEFS.map((def) => {
+          const vals = r.fn(def.offset, getDay(def.offset));
+          if (!vals) return '<td class="text-stone-300 text-xs">—</td>';
+          const doneCount = vals.filter(Boolean).length;
+          if (doneCount === vals.length) return '<td class="text-academy-green font-black text-sm">✓</td>';
+          if (doneCount > 0) return `<td class="text-amber-600 font-bold text-[11px]">${doneCount}/${vals.length}</td>`;
+          return '<td class="text-stone-300 text-xs">○</td>';
+        }).join('');
+        return `<tr class="border-t border-academy-border/70"><td class="text-[11px] sm:text-xs font-bold text-academy-navy">${r.label}</td>${tds}</tr>`;
+      }).join('');
+
+      const heartRowsHTML = HEART_DREAM_ITEMS.map((it) => {
+        const ht = state.weekObj.heartTimes[it.key] || { est: '', act: '' };
+        return `
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center py-2 border-b border-academy-border/60 last:border-b-0">
+            <span class="sm:col-span-5 text-xs font-bold text-academy-navy">${it.label}</span>
+            <div class="sm:col-span-7 grid grid-cols-2 gap-2">
+              <input type="time" data-ht-key="${it.key}" data-ht-type="est" value="${ht.est}" aria-label="${it.label}預估時間" class="w-full rounded-xl border border-academy-border bg-academy-bg px-2 text-xs font-bold text-academy-navy" />
+              <input type="time" data-ht-key="${it.key}" data-ht-type="act" value="${ht.act}" aria-label="${it.label}完成時間" class="w-full rounded-xl border border-academy-border bg-academy-bg px-2 text-xs font-bold text-academy-navy" />
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <section class="bg-academy-card border border-academy-border rounded-3xl p-4 shadow-sm">
+          <h2 class="text-sm font-black text-academy-navy mb-2.5">🗺️ 本週全盤作戰總覽</h2>
+          <table class="overview-table">
+            <thead>
+              <tr class="text-[11px] font-black text-academy-muted border-b border-academy-border">
+                <th>項目</th>
+                ${DAY_DEFS.map((d) => `<th>${d.short}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>${bodyHTML}</tbody>
+          </table>
+        </section>
+
+        <section class="bg-academy-card border border-academy-border rounded-3xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-sm font-black text-academy-navy">⏰ 心夢想 8 項預估／完成時間表</h2>
+            <span class="text-[11px] font-bold text-academy-muted">左：預估 / 右：完成</span>
+          </div>
+          <div>${heartRowsHTML}</div>
+        </section>
+      `;
+
+      container.querySelectorAll('input[data-ht-key]').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          const k = inp.dataset.htKey;
+          const t = inp.dataset.htType;
+          if (!state.weekObj.heartTimes[k]) state.weekObj.heartTimes[k] = { est: '', act: '' };
+          state.weekObj.heartTimes[k][t] = inp.value;
+          saveWeek();
+        });
+      });
+    }
+
+    /*************************************************************************
+     * 九、 戰報複製、兌換卡、家長密碼鎖
+     *************************************************************************/
+    function copyWeeklyReport() {
+      const wp = getWeekProgress();
+      const lines = [
+        `【吟珞神探｜每週自主作戰戰報】`,
+        `週次：${getWeekRangeText(state.weekStart)}`,
+        `本週總進度：${wp.done} / ${wp.total}（${wp.pct}%）`,
+      ];
+      DAY_DEFS.forEach((def) => {
+        const d = getDay(def.offset);
+        const p = getDayProgress(def.offset);
+        lines.push(`${def.label}：${p.done}/${p.total}｜分心 ${d.distractions || 0} 次`);
+      });
+      const text = lines.join('\n');
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製本週戰報！', '📋');
+      } catch (e) {
+        showToast('複製失敗，請手動截圖', '⚠️');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function openRewardModal() {
+      if (!state.weekObj.voucher.claimedAt) {
+        const d = new Date();
+        state.weekObj.voucher.claimedAt = `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${nowTimeHHMM()}`;
+        saveWeek();
+      }
+      const v = state.weekObj.voucher;
+      const wp = getWeekProgress();
+      document.getElementById('voucherWeekRange').textContent = getWeekRangeText(state.weekStart);
+      document.getElementById('voucherRate').textContent = `${wp.pct}%`;
+      document.getElementById('voucherCode').textContent = v.code;
+      document.getElementById('voucherTime').textContent = v.claimedAt;
+      const statusEl = document.getElementById('voucherStatus');
+      const toggleBtn = document.getElementById('btnToggleRedeem');
+      if (v.redeemed) {
+        statusEl.textContent = '已截圖／已兌換';
+        statusEl.className = 'text-xs font-black px-2.5 py-1 rounded-full bg-academy-greenBg text-academy-green border border-emerald-300';
+        toggleBtn.textContent = '改回待兌換';
+      } else {
+        statusEl.textContent = '待截圖兌換';
+        statusEl.className = 'text-xs font-black px-2.5 py-1 rounded-full bg-academy-amberBg text-amber-800 border border-amber-300';
+        toggleBtn.textContent = '標記已截圖／已兌換';
+      }
+      const modal = document.getElementById('rewardModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeRewardModal() {
+      const modal = document.getElementById('rewardModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      renderAll();
+    }
+
+    function normalizePin(str) {
+      return String(str || '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '').slice(0, 4);
+    }
+
+    function openPinModal() {
+      const input = document.getElementById('pinInput');
+      input.value = '';
+      document.getElementById('pinError').textContent = '';
+      const modal = document.getElementById('pinModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => input.focus(), 100);
+    }
+
+    function closePinModal() {
+      const modal = document.getElementById('pinModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function submitPin() {
+      const val = normalizePin(document.getElementById('pinInput').value);
+      if (val !== PARENT_PIN) {
+        document.getElementById('pinError').textContent = '驗證碼錯誤，請重新輸入';
+        document.getElementById('pinInput').value = '';
+        return;
+      }
+      closePinModal();
+      openParentModal();
+    }
+
+    function openParentModal() {
+      const content = document.getElementById('parentModalContent');
+      content.innerHTML = `
+        <div class="flex items-center justify-between border-b border-academy-border pb-3">
+          <h2 class="text-base font-black text-academy-navy">🛠️ 家長管理面板</h2>
+          <button type="button" id="btnCloseParent" class="min-h-[40px] min-w-[40px] rounded-xl bg-academy-bg font-bold text-academy-navy">✕</button>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-academy-navy">Google Apps Script 部署網址</label>
+          <input id="parentScriptUrl" type="url" value="${state.settings.scriptUrl || DEFAULT_SCRIPT_URL}" class="w-full min-h-[44px] rounded-xl border border-academy-border bg-academy-bg px-3 text-xs font-mono text-academy-navy" />
+          <p class="text-[11px] text-academy-muted">最近同步狀態：${state.settings.lastSyncMsg || '尚未同步'}</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" id="btnParentSavePull" class="min-h-[46px] rounded-2xl bg-academy-blue text-white text-xs font-black hover:opacity-95">儲存並拉取雲端</button>
+          <button type="button" id="btnParentPush" class="min-h-[46px] rounded-2xl bg-academy-green text-white text-xs font-black hover:opacity-95">推送本週至試算表</button>
+        </div>
+
+        <div class="border-t border-academy-border pt-4 space-y-2">
+          <h3 class="text-xs font-black text-academy-navy">臨時卡關手動補勾（今日：${DAY_DEFS[state.selectedOffset].label}）</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btnForceZh" class="min-h-[44px] rounded-xl border border-academy-border bg-academy-bg text-xs font-bold text-academy-navy">補勾／取消 國文互動</button>
+            <button type="button" id="btnForceMath" class="min-h-[44px] rounded-xl border border-academy-border bg-academy-bg text-xs font-bold text-academy-navy">補勾／取消 數學互動</button>
+          </div>
+        </div>
+      `;
+
+      const modal = document.getElementById('parentModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      document.getElementById('btnCloseParent').addEventListener('click', closeParentModal);
+      document.getElementById('btnParentSavePull').addEventListener('click', async () => {
+        state.settings.scriptUrl = document.getElementById('parentScriptUrl').value.trim() || DEFAULT_SCRIPT_URL;
+        saveSettings();
+        await pullFromCloud(false);
+      });
+      document.getElementById('btnParentPush').addEventListener('click', async () => {
+        state.settings.scriptUrl = document.getElementById('parentScriptUrl').value.trim() || DEFAULT_SCRIPT_URL;
+        saveSettings();
+        await pushToCloud(false);
+      });
+      document.getElementById('btnForceZh').addEventListener('click', () => {
+        const d = getDay(state.selectedOffset);
+        d.pig_zh_done = !d.pig_zh_done;
+        d.pig_zh_source = 'parent';
+        saveWeek();
+        renderAll();
+        showToast('已由家長更新國文互動狀態', '🛠️');
+      });
+      document.getElementById('btnForceMath').addEventListener('click', () => {
+        const d = getDay(state.selectedOffset);
+        d.pig_math_done = !d.pig_math_done;
+        d.pig_math_source = 'parent';
+        saveWeek();
+        renderAll();
+        showToast('已由家長更新數學互動狀態', '🛠️');
+      });
+    }
+
+    function closeParentModal() {
+      const modal = document.getElementById('parentModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.getElementById('parentModalContent').innerHTML = '';
+    }
+
+    /*************************************************************************
+     * 十、 初始化與全域事件綁定
+     *************************************************************************/
+    function init() {
+      state.weekObj = loadWeek(state.weekStart);
+
+      document.getElementById('btnToggleView').addEventListener('click', () => {
+        state.view = state.view === 'daily' ? 'overview' : 'daily';
+        renderAll();
+      });
+
+      document.getElementById('btnCopyReport').addEventListener('click', copyWeeklyReport);
+
+      document.getElementById('btnQuickSync').addEventListener('click', async () => {
+        await pushToCloud(true);
+        await pullFromCloud(false);
+      });
+
+      document.getElementById('btnPrevWeek').addEventListener('click', () => {
+        state.weekStart = addDays(state.weekStart, -7);
+        state.weekObj = loadWeek(state.weekStart);
+        renderAll();
+      });
+
+      document.getElementById('btnNextWeek').addEventListener('click', () => {
+        state.weekStart = addDays(state.weekStart, 7);
+        state.weekObj = loadWeek(state.weekStart);
+        renderAll();
+      });
+
+      document.getElementById('btnGoToday').addEventListener('click', () => {
+        state.weekStart = getSaturdayOf(new Date());
+        state.selectedOffset = getTodayOffset();
+        state.weekObj = loadWeek(state.weekStart);
+        state.view = 'daily';
+        renderAll();
+      });
+
+      // 家長密碼鎖事件
+      document.getElementById('btnOpenParentLock').addEventListener('click', openPinModal);
+      document.getElementById('btnClosePin').addEventListener('click', closePinModal);
+      document.getElementById('btnSubmitPin').addEventListener('click', submitPin);
+      document.getElementById('pinInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submitPin();
+      });
+      document.querySelectorAll('button[data-pin-key]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const inp = document.getElementById('pinInput');
+          const key = btn.dataset.pinKey;
+          if (key === 'clear') inp.value = '';
+          else if (key === 'back') inp.value = inp.value.slice(0, -1);
+          else if (inp.value.length < 4) inp.value += key;
+          if (inp.value.length === 4) submitPin();
+        });
+      });
+
+      // 兌換卡事件
+      document.getElementById('btnCloseReward').addEventListener('click', closeRewardModal);
+      document.getElementById('btnToggleRedeem').addEventListener('click', () => {
+        state.weekObj.voucher.redeemed = !state.weekObj.voucher.redeemed;
+        saveWeek();
+        openRewardModal();
+      });
+
+      renderAll();
+      // 啟動時靜默拉取雲端最新自動打勾紀錄
+      pullFromCloud(true);
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
