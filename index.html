@@ -322,7 +322,7 @@
         <div class="p-5 space-y-4">
           <div class="rounded-2xl bg-academy-amberBg border-2 border-dashed border-academy-amber p-4 text-center">
             <span class="block text-xs font-bold text-amber-800 mb-1">專屬獎勵內容</span>
-            <p class="text-xl sm:text-2xl font-black text-academy-navy">自由平板時間 1 小時</p>
+            <p id="voucherRewardText" class="text-xl sm:text-2xl font-black text-academy-navy">自由平板時間 1 小時</p>
           </div>
 
           <div class="space-y-2.5 text-sm bg-white rounded-2xl p-4 border border-academy-border">
@@ -379,6 +379,7 @@
      *************************************************************************/
     const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw9KB8ZS-fLndh_YNTwaMf9hBGebMVSFmSuvqMDffPDKY_ps4r7zFR56c7EvVEjuM1Z/exec';
     const PARENT_PIN = '0109';
+    const DEFAULT_REWARD_TITLE = '自由平板時間 1 小時';
     const STORAGE_KEY_SETTINGS = 'yinluo_board_settings_v2';
     const STORAGE_KEY_WEEKS_PREFIX = 'yinluo_board_week_';
 
@@ -485,16 +486,38 @@
     function loadSettings() {
       const defaults = {
         scriptUrl: DEFAULT_SCRIPT_URL,
+        rewardTitle: DEFAULT_REWARD_TITLE,
         lastSyncAt: '',
         lastSyncMsg: '尚未同步',
       };
       try {
         const raw = localStorage.getItem(STORAGE_KEY_SETTINGS);
         if (!raw) return defaults;
-        return Object.assign(defaults, JSON.parse(raw));
+        const merged = Object.assign(defaults, JSON.parse(raw));
+        // 若儲存值為空字串或非字串，自動回退至預設獎勵名稱
+        if (typeof merged.rewardTitle !== 'string' || !merged.rewardTitle.trim()) {
+          merged.rewardTitle = DEFAULT_REWARD_TITLE;
+        }
+        return merged;
       } catch (e) {
         return defaults;
       }
+    }
+
+    function getRewardTitle() {
+      const raw = state.settings && typeof state.settings.rewardTitle === 'string'
+        ? state.settings.rewardTitle.trim()
+        : '';
+      return raw || DEFAULT_REWARD_TITLE;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function saveSettings() {
@@ -937,13 +960,14 @@
 
       // 進度條
       const wp = getWeekProgress();
+      const rewardTitle = getRewardTitle();
       document.getElementById('weekProgressLabel').textContent = `已完成 ${wp.done} / 應完成 ${wp.total} 項（${wp.pct}%）`;
       document.getElementById('weekProgressBar').style.width = `${wp.pct}%`;
       const encourage = document.getElementById('weekEncourageText');
       if (wp.pct === 100) {
-        encourage.textContent = '太強了！本週所有任務全數達成，快點擊下方領取 1 小時平板時間兌換卡！';
+        encourage.textContent = `太強了！本週所有任務全數達成，快點擊下方領取「${rewardTitle}」兌換卡！`;
       } else if (wp.pct >= 70) {
-        encourage.textContent = '衝刺階段！距離本週全勤獎勵已經非常接近囉！';
+        encourage.textContent = `衝刺階段！距離本週全勤獎勵「${rewardTitle}」已經非常接近囉！`;
       } else if (wp.pct >= 30) {
         encourage.textContent = '穩定推進中，守住 21:30 自由時間與 22:00 熄燈！';
       } else {
@@ -957,7 +981,7 @@
         banner.innerHTML = `
           <div class="flex items-center gap-2 text-xs sm:text-sm font-black text-academy-navy">
             <span class="text-xl">🏆</span>
-            <span>${state.weekObj.voucher.redeemed ? '本週全勤 1 小時平板時間（已兌換）' : '達成全勤！領取 1 小時平板時間'}</span>
+            <span>${state.weekObj.voucher.redeemed ? `本週全勤：${escapeHtml(rewardTitle)}（已兌換）` : `達成全勤！領取：${escapeHtml(rewardTitle)}`}</span>
           </div>
           <button type="button" id="btnOpenReward" class="min-h-[40px] px-4 rounded-xl bg-academy-navy text-amber-300 font-black text-xs hover:bg-academy-navyLight active:scale-[0.97] transition">
             ${state.weekObj.voucher.redeemed ? '檢視兌換卡' : '領取兌換卡'}
@@ -1326,23 +1350,8 @@
         `週次：${getWeekRangeText(state.weekStart)}`,
         `本週總進度：${wp.done} / ${wp.total}（${wp.pct}%）`,
       ];
-      DAY_DEFS.forEach((def) => {
-        const d = getDay(def.offset);
-        const p = getDayProgress(def.offset);
-        lines.push(`${def.label}：${p.done}/${p.total}｜分心 ${d.distractions || 0} 次`);
-      });
-      const text = lines.join('\n');
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-        showToast('已複製本週戰報！', '📋');
-      } catch (e) {
-        showToast('複製失敗，請手動截圖', '⚠️');
+      if (wp.pct === 100 && wp.total > 0) {
+        lines.push(`本週全勤獎勵：${getRewardTitle()}`);
       }
       document.body.removeChild(ta);
     }
@@ -1355,6 +1364,7 @@
       }
       const v = state.weekObj.voucher;
       const wp = getWeekProgress();
+      document.getElementById('voucherRewardText').textContent = getRewardTitle();
       document.getElementById('voucherWeekRange').textContent = getWeekRangeText(state.weekStart);
       document.getElementById('voucherRate').textContent = `${wp.pct}%`;
       document.getElementById('voucherCode').textContent = v.code;
@@ -1414,6 +1424,13 @@
     }
 
     function openParentModal() {
+      const currentReward = getRewardTitle();
+      const rewardPresets = [
+        '自由平板時間 1 小時',
+        '週末電影選片權',
+        '指定手搖飲一杯',
+        '心願小點心一份',
+      ];
       const content = document.getElementById('parentModalContent');
       content.innerHTML = `
         <div class="flex items-center justify-between border-b border-academy-border pb-3">
@@ -1421,10 +1438,36 @@
           <button type="button" id="btnCloseParent" class="min-h-[40px] min-w-[40px] rounded-xl bg-academy-bg font-bold text-academy-navy">✕</button>
         </div>
 
-        <div class="space-y-2">
+        <div class="space-y-2.5 bg-academy-amberBg/60 border border-amber-200 rounded-2xl p-3.5">
+          <label for="parentRewardTitle" class="block text-xs font-black text-academy-navy">🎁 自訂每週全勤獎勵</label>
+          <input
+            id="parentRewardTitle"
+            type="text"
+            maxlength="40"
+            value="${escapeHtml(currentReward)}"
+            placeholder="例如：自由平板時間 1 小時"
+            class="w-full min-h-[44px] rounded-xl border border-academy-border bg-white px-3 text-sm font-bold text-academy-navy focus:outline-none focus:border-academy-amber"
+          />
+          <div class="flex flex-wrap gap-1.5">
+            ${rewardPresets.map((item) => `
+              <button
+                type="button"
+                data-reward-preset="${escapeHtml(item)}"
+                class="min-h-[38px] px-2.5 rounded-xl bg-white border border-amber-200 hover:bg-amber-100/70 active:scale-95 text-[11px] font-bold text-amber-900 transition"
+              >${escapeHtml(item)}</button>
+            `).join('')}
+          </div>
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <button type="button" id="btnParentSaveReward" class="col-span-2 min-h-[44px] rounded-xl bg-academy-amber text-white text-xs font-black hover:opacity-95 active:scale-[0.98] transition">儲存全勤獎勵</button>
+            <button type="button" id="btnParentResetReward" class="min-h-[44px] rounded-xl bg-white border border-academy-border text-xs font-bold text-academy-muted hover:bg-stone-50 active:scale-[0.98] transition">恢復預設</button>
+          </div>
+          <p class="text-[11px] text-amber-900/80">儲存於目前裝置瀏覽器中；修改後橫幅、鼓勵語、戰報與兌換卡會立即同步更新。</p>
+        </div>
+
+        <div class="space-y-2 border-t border-academy-border pt-4">
           <label class="block text-xs font-bold text-academy-navy">Google Apps Script 部署網址</label>
-          <input id="parentScriptUrl" type="url" value="${state.settings.scriptUrl || DEFAULT_SCRIPT_URL}" class="w-full min-h-[44px] rounded-xl border border-academy-border bg-academy-bg px-3 text-xs font-mono text-academy-navy" />
-          <p class="text-[11px] text-academy-muted">最近同步狀態：${state.settings.lastSyncMsg || '尚未同步'}</p>
+          <input id="parentScriptUrl" type="url" value="${escapeHtml(state.settings.scriptUrl || DEFAULT_SCRIPT_URL)}" class="w-full min-h-[44px] rounded-xl border border-academy-border bg-academy-bg px-3 text-xs font-mono text-academy-navy" />
+          <p class="text-[11px] text-academy-muted">最近同步狀態：${escapeHtml(state.settings.lastSyncMsg || '尚未同步')}</p>
         </div>
 
         <div class="grid grid-cols-2 gap-2.5">
@@ -1445,7 +1488,39 @@
       modal.classList.remove('hidden');
       modal.classList.add('flex');
 
+      const rewardInput = document.getElementById('parentRewardTitle');
+      const saveCustomReward = () => {
+        const nextTitle = rewardInput.value.trim();
+        if (!nextTitle) {
+          showToast('請輸入獎勵名稱，或點選「恢復預設」', '⚠️');
+          rewardInput.focus();
+          return;
+        }
+        state.settings.rewardTitle = nextTitle;
+        saveSettings();
+        renderAll();
+        showToast(`已更新全勤獎勵為「${nextTitle}」`, '🎁');
+      };
+
       document.getElementById('btnCloseParent').addEventListener('click', closeParentModal);
+      document.getElementById('btnParentSaveReward').addEventListener('click', saveCustomReward);
+      rewardInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') saveCustomReward();
+      });
+      document.getElementById('btnParentResetReward').addEventListener('click', () => {
+        state.settings.rewardTitle = DEFAULT_REWARD_TITLE;
+        rewardInput.value = DEFAULT_REWARD_TITLE;
+        saveSettings();
+        renderAll();
+        showToast('已恢復預設全勤獎勵', '↩️');
+      });
+      content.querySelectorAll('button[data-reward-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          rewardInput.value = btn.dataset.rewardPreset;
+          rewardInput.focus();
+        });
+      });
+
       document.getElementById('btnParentSavePull').addEventListener('click', async () => {
         state.settings.scriptUrl = document.getElementById('parentScriptUrl').value.trim() || DEFAULT_SCRIPT_URL;
         saveSettings();
