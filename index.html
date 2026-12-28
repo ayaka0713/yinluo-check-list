@@ -378,6 +378,7 @@
      * 一、 正式預設常數與狀態
      *************************************************************************/
     const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw9KB8ZS-fLndh_YNTwaMf9hBGebMVSFmSuvqMDffPDKY_ps4r7zFR56c7EvVEjuM1Z/exec';
+    const LEGACY_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw9KB8ZS-fLndh_YNTwaMf9hBGebMVSFmSuvqMDffPDKY_ps4r7zFR56c7EvVEjuM1Z/exec';
     const PARENT_PIN = '0109';
     const DEFAULT_REWARD_TITLE = '自由平板時間 1 小時';
     const STORAGE_KEY_SETTINGS = 'yinluo_board_settings_v2';
@@ -405,6 +406,30 @@
       { key: 'wed_eng_paper', label: '英文練習卷（週三）', dayOffset: 4 },
     ];
 
+    const TASK_LABELS = {
+      sat_zh: '國文講義（週六）',
+      sat_math: '數學講義（週六）',
+      sat_corrected: '週六講義訂正（國＋數）',
+      sun_zh_paper: '國文練習卷（週日）',
+      sun_zh_read: '國文閱讀本（週日）',
+      sun_math_paper: '數學練習卷（週日）',
+      sun_eng_gram: '英文 A++ 文法（週日）',
+      sun_corrected: '週日考卷／閱讀／文法訂正',
+      wed_eng_vocab: '英文背單字（週三）',
+      wed_eng_paper: '英文練習卷（週三）',
+      school_hw: '學校作業',
+      pig_zh_done: '國文互動',
+      pig_math_done: '數學互動',
+      pig_math_paper: '數學週五實體卷',
+      pig_eng_listen: '英文聽力',
+      pig_eng_paper: '英文週五實體卷',
+      violin: '小提琴 15 分鐘',
+      burpees_done: '波比跳 10 下',
+      self_check: '自我檢查',
+      line_2130: '21:30 結算',
+      line_2200: '22:00 熄燈',
+    };
+
     const state = {
       view: 'daily', // 'daily' | 'overview'
       weekStart: getSaturdayOf(new Date()),
@@ -419,6 +444,9 @@
         justFinished: false,
       },
       toastTimer: null,
+      syncTimers: {},
+      pushQueue: [],
+      pushInFlight: false,
     };
 
     /*************************************************************************
@@ -494,6 +522,14 @@
         const raw = localStorage.getItem(STORAGE_KEY_SETTINGS);
         if (!raw) return defaults;
         const merged = Object.assign(defaults, JSON.parse(raw));
+        if (typeof merged.scriptUrl !== 'string' || !merged.scriptUrl.trim()) {
+          merged.scriptUrl = DEFAULT_SCRIPT_URL;
+        } else if (merged.scriptUrl.trim() === LEGACY_SCRIPT_URL && DEFAULT_SCRIPT_URL !== LEGACY_SCRIPT_URL) {
+          // 舊部署網址自動遷移到新版預設網址，避免裝置一直呼叫舊後台。
+          merged.scriptUrl = DEFAULT_SCRIPT_URL;
+        } else {
+          merged.scriptUrl = merged.scriptUrl.trim();
+        }
         // 若儲存值為空字串或非字串，自動回退至預設獎勵名稱
         if (typeof merged.rewardTitle !== 'string' || !merged.rewardTitle.trim()) {
           merged.rewardTitle = DEFAULT_REWARD_TITLE;
@@ -564,6 +600,10 @@
         // 7. 自律防線
         line_2130: false,
         line_2200: false,
+        // 8. 雲端同步 metadata（不逐項顯示，只供合併與彙整）
+        task_meta: {},
+        note: '',
+        meta_updated_at: 0,
       };
     }
 
@@ -598,6 +638,11 @@
         Object.keys(base.days).forEach((ymd) => {
           if (parsed.days && parsed.days[ymd]) {
             base.days[ymd] = Object.assign(base.days[ymd], parsed.days[ymd]);
+            if (!base.days[ymd].task_meta || typeof base.days[ymd].task_meta !== 'object' || Array.isArray(base.days[ymd].task_meta)) {
+              base.days[ymd].task_meta = {};
+            }
+            if (typeof base.days[ymd].note !== 'string') base.days[ymd].note = '';
+            if (!Number.isFinite(Number(base.days[ymd].meta_updated_at))) base.days[ymd].meta_updated_at = 0;
           }
         });
         if (parsed.heartTimes) {
@@ -616,21 +661,60 @@
       }
     }
 
-    function saveWeek() {
-      const key = STORAGE_KEY_WEEKS_PREFIX + state.weekStart;
+    function saveWeek(weekStart = state.weekStart, weekObj = state.weekObj) {
+      const key = STORAGE_KEY_WEEKS_PREFIX + weekStart;
       try {
-        localStorage.setItem(key, JSON.stringify(state.weekObj));
+        localStorage.setItem(key, JSON.stringify(weekObj));
       } catch (e) {
         // 忽略無痕模式儲存限制
       }
     }
 
-    function getDay(offset) {
-      const ymd = addDays(state.weekStart, offset);
-      if (!state.weekObj.days[ymd]) {
-        state.weekObj.days[ymd] = createEmptyDay();
+    function getDay(offset, weekStart = state.weekStart, weekObj = state.weekObj) {
+      const ymd = addDays(weekStart, offset);
+      if (!weekObj.days[ymd]) {
+        weekObj.days[ymd] = createEmptyDay();
       }
-      return state.weekObj.days[ymd];
+      const day = weekObj.days[ymd];
+      if (!day.task_meta || typeof day.task_meta !== 'object' || Array.isArray(day.task_meta)) day.task_meta = {};
+      if (typeof day.note !== 'string') day.note = '';
+      if (!Number.isFinite(Number(day.meta_updated_at))) day.meta_updated_at = 0;
+      return day;
+    }
+
+    function normalizeTaskSource(source, fallback = 'manual') {
+      const value = String(source || '').trim();
+      return value || fallback;
+    }
+
+    function badgeSourceFor(source) {
+      const value = normalizeTaskSource(source);
+      if (value === 'parent' || value === 'manual') return value;
+      return 'auto';
+    }
+
+    function setTaskState(day, field, done, source = 'manual', options = {}) {
+      if (!day.task_meta || typeof day.task_meta !== 'object') day.task_meta = {};
+      const previous = day.task_meta[field] || {};
+      const now = Number(options.updatedAt || Date.now());
+      const nextDone = !!done;
+      const minutes = field === 'violin'
+        ? (nextDone ? 15 : 0)
+        : Math.max(0, Number(options.minutes != null ? options.minutes : (previous.minutes || 0)) || 0);
+      day[field] = nextDone;
+      day.task_meta[field] = {
+        minutes,
+        completedAt: nextDone ? String(options.completedAt || nowTimeHHMM()) : '',
+        source: normalizeTaskSource(source, previous.source || 'manual'),
+        updatedAt: now,
+      };
+      if (field === 'pig_zh_done') day.pig_zh_source = badgeSourceFor(day.task_meta[field].source);
+      if (field === 'pig_math_done') day.pig_math_source = badgeSourceFor(day.task_meta[field].source);
+      return day.task_meta[field];
+    }
+
+    function touchDayMeta(day) {
+      day.meta_updated_at = Date.now();
     }
 
     /*************************************************************************
@@ -739,8 +823,9 @@
           t.justFinished = true;
           clearInterval(t.intervalId);
           t.intervalId = null;
-          getDay(state.selectedOffset).violin = true;
+          setTaskState(getDay(state.selectedOffset), 'violin', true, 'auto', { minutes: 15 });
           saveWeek();
+          schedulePush();
           playSoftChime();
           showToast('太棒了！小提琴 15 分鐘完成，已自動打勾！', '🎻');
           renderAll();
@@ -783,66 +868,236 @@
       }
     }
 
-    async function pullFromCloud(silent = false) {
-      const url = state.settings.scriptUrl || DEFAULT_SCRIPT_URL;
-      const endpoint = `${url}?action=getChecklist`;
-      try {
-        const res = await fetch(endpoint, { method: 'GET' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        let merged = 0;
+    function getScriptUrl() {
+      const raw = state.settings && typeof state.settings.scriptUrl === 'string'
+        ? state.settings.scriptUrl.trim()
+        : '';
+      if (!raw) return DEFAULT_SCRIPT_URL;
+      if (raw === LEGACY_SCRIPT_URL && DEFAULT_SCRIPT_URL !== LEGACY_SCRIPT_URL) return DEFAULT_SCRIPT_URL;
+      return raw;
+    }
 
-        if (data && Array.isArray(data.records)) {
-          data.records.forEach((rec) => {
-            const normDate = normalizeSlashDate(rec.date);
-            if (!normDate) return;
-            const ymd = normDate.replace(/\//g, '-');
-            if (!state.weekObj.days[ymd]) return;
-            const local = state.weekObj.days[ymd];
-            const task = String(rec.task || '').trim();
-            const isDone = rec.done === true || String(rec.done).toUpperCase() === 'TRUE';
+    let jsonpSequence = 0;
+    function jsonpRequest(action, payload, timeoutMs = 15000) {
+      return new Promise((resolve, reject) => {
+        const callbackName = `__yinluoJsonp_${Date.now()}_${++jsonpSequence}_${Math.random().toString(36).slice(2, 8)}`;
+        const script = document.createElement('script');
+        let settled = false;
+        const cleanup = () => {
+          clearTimeout(timer);
+          try { delete window[callbackName]; } catch (e) { window[callbackName] = undefined; }
+          if (script.parentNode) script.parentNode.removeChild(script);
+        };
+        const finish = (fn, value) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          fn(value);
+        };
+        const timer = setTimeout(() => {
+          finish(reject, new Error('雲端同步逾時，請檢查網路後再試'));
+        }, timeoutMs);
 
-            if (task === '國文：互動式頁面' && isDone && local.pig_zh_source !== 'parent') {
-              if (!local.pig_zh_done) merged++;
-              local.pig_zh_done = true;
-              local.pig_zh_source = 'auto';
-            } else if (task === '數學：互動破案' && isDone && local.pig_math_source !== 'parent') {
-              if (!local.pig_math_done) merged++;
-              local.pig_math_done = true;
-              local.pig_math_source = 'auto';
-            } else if (task === '英文：聽英文' && isDone) {
-              if (!local.pig_eng_listen) merged++;
-              local.pig_eng_listen = true;
-            } else if (task === '小提琴練琴 15 分鐘' && isDone) {
-              if (!local.violin) merged++;
-              local.violin = true;
-            } else if (task === '學校作業' && isDone) {
-              if (!local.school_hw) merged++;
-              local.school_hw = true;
+        window[callbackName] = (data) => {
+          if (!data || data.ok !== true) {
+            finish(reject, new Error((data && data.error) || '雲端後台回傳失敗'));
+            return;
+          }
+          finish(resolve, data);
+        };
+        script.onerror = () => finish(reject, new Error('無法連上雲端後台'));
+        const base = getScriptUrl();
+        const separator = base.includes('?') ? '&' : '?';
+        script.src = `${base}${separator}action=${encodeURIComponent(action)}&payload=${encodeURIComponent(JSON.stringify(payload || {}))}&callback=${encodeURIComponent(callbackName)}`;
+        script.async = true;
+        document.head.appendChild(script);
+      });
+    }
+
+    function buildDayPayload(offset, weekStart = state.weekStart, weekObj = state.weekObj) {
+      const def = DAY_DEFS[offset];
+      const ymd = addDays(weekStart, offset);
+      const day = getDay(offset, weekStart, weekObj);
+      const requiredTaskIds = getRequiredChecklistKeys(offset);
+      const tasks = {};
+
+      requiredTaskIds.forEach((taskId) => {
+        const meta = day.task_meta[taskId] || {};
+        const done = !!day[taskId];
+        const fallbackSource = taskId === 'pig_zh_done'
+          ? day.pig_zh_source
+          : taskId === 'pig_math_done'
+            ? day.pig_math_source
+            : 'manual';
+        tasks[taskId] = {
+          done,
+          minutes: done ? (taskId === 'violin' ? 15 : Math.max(0, Number(meta.minutes || 0) || 0)) : 0,
+          completedAt: done ? String(meta.completedAt || '') : '',
+          source: normalizeTaskSource(meta.source, fallbackSource || 'manual'),
+          updatedAt: Math.max(0, Number(meta.updatedAt || 0) || 0),
+        };
+      });
+
+      return {
+        date: ymdToSlash(ymd),
+        weekday: def.label,
+        requiredTaskIds,
+        tasks,
+        distractions: Math.max(0, Number(day.distractions || 0) || 0),
+        estFinish: String(day.est_finish || ''),
+        actFinish: String(day.act_finish || ''),
+        note: String(day.note || ''),
+        updatedAt: Math.max(0, Number(day.meta_updated_at || 0) || 0),
+        metaUpdatedAt: Math.max(0, Number(day.meta_updated_at || 0) || 0),
+      };
+    }
+
+    function applyCloudDays(cloudDays, weekStart = state.weekStart, weekObj = state.weekObj) {
+      const result = { merged: 0, localNewer: 0 };
+      if (!Array.isArray(cloudDays)) return result;
+
+      cloudDays.forEach((cloudDay) => {
+        if (!cloudDay || typeof cloudDay !== 'object') return;
+        const slashDate = normalizeSlashDate(cloudDay.date);
+        if (!slashDate) return;
+        const ymd = slashDate.replace(/\//g, '-');
+        if (!weekObj.days[ymd]) return;
+        const offset = Math.round((parseYMD(ymd) - parseYMD(weekStart)) / 86400000);
+        if (offset < 0 || offset > 6) return;
+        const local = getDay(offset, weekStart, weekObj);
+        const cloudTasks = cloudDay.tasks && typeof cloudDay.tasks === 'object' ? cloudDay.tasks : {};
+        const taskIds = Array.from(new Set([
+          ...getRequiredChecklistKeys(offset),
+          ...(Array.isArray(cloudDay.requiredTaskIds) ? cloudDay.requiredTaskIds : []),
+          ...Object.keys(cloudTasks),
+        ]));
+
+        taskIds.forEach((taskId) => {
+          if (!Object.prototype.hasOwnProperty.call(local, taskId) || !cloudTasks[taskId]) return;
+          const cloudTask = cloudTasks[taskId] || {};
+          const localMeta = local.task_meta[taskId] || {};
+          const cloudUpdatedAt = Math.max(0, Number(cloudTask.updatedAt || 0) || 0);
+          const localUpdatedAt = Math.max(0, Number(localMeta.updatedAt || 0) || 0);
+          const cloudDone = cloudTask.done === true || String(cloudTask.done).toUpperCase() === 'TRUE';
+
+          if (localUpdatedAt > cloudUpdatedAt) {
+            result.localNewer++;
+            // 本機較新時保留勾選狀態，但補齊本機缺少的分鐘／完成時刻。
+            let filled = false;
+            if (!localMeta.minutes && Number(cloudTask.minutes || 0) > 0) {
+              localMeta.minutes = Number(cloudTask.minutes);
+              filled = true;
             }
-
-            if (typeof rec.distractions === 'number' && local.distractions_source !== 'parent') {
-              if (rec.distractions > (local.distractions || 0)) {
-                local.distractions = rec.distractions;
-                local.distractions_source = 'auto';
-                merged++;
-              }
+            if (!localMeta.completedAt && cloudTask.completedAt) {
+              localMeta.completedAt = String(cloudTask.completedAt);
+              filled = true;
             }
-          });
+            if (filled) {
+              local.task_meta[taskId] = localMeta;
+              result.merged++;
+            }
+            return;
+          }
+
+          if (cloudUpdatedAt === 0 && localUpdatedAt === 0 && !!local[taskId] !== cloudDone) {
+            // 舊資料沒有時間戳時採「完成優先」，避免拉取把既有勾選洗掉。
+            if (!cloudDone && local[taskId]) {
+              result.localNewer++;
+              return;
+            }
+          }
+
+          const nextMeta = {
+            minutes: taskId === 'violin' && cloudDone
+              ? 15
+              : Math.max(0, Number(cloudTask.minutes != null ? cloudTask.minutes : (localMeta.minutes || 0)) || 0),
+            completedAt: cloudDone ? String(cloudTask.completedAt || localMeta.completedAt || '') : '',
+            source: normalizeTaskSource(cloudTask.source, localMeta.source || 'manual'),
+            updatedAt: cloudUpdatedAt,
+          };
+          const changed = !!local[taskId] !== cloudDone
+            || Number(localMeta.minutes || 0) !== nextMeta.minutes
+            || String(localMeta.completedAt || '') !== nextMeta.completedAt
+            || String(localMeta.source || '') !== nextMeta.source
+            || localUpdatedAt !== nextMeta.updatedAt;
+          local[taskId] = cloudDone;
+          local.task_meta[taskId] = nextMeta;
+          if (taskId === 'pig_zh_done') local.pig_zh_source = badgeSourceFor(nextMeta.source);
+          if (taskId === 'pig_math_done') local.pig_math_source = badgeSourceFor(nextMeta.source);
+          if (changed) result.merged++;
+        });
+
+        const cloudMetaUpdatedAt = Math.max(
+          0,
+          Number(cloudDay.metaUpdatedAt || cloudDay.updatedAt || 0) || 0
+        );
+        const localMetaUpdatedAt = Math.max(0, Number(local.meta_updated_at || 0) || 0);
+        if (cloudMetaUpdatedAt > 0 && cloudMetaUpdatedAt >= localMetaUpdatedAt) {
+          const nextDistractions = Math.max(0, Number(cloudDay.distractions || 0) || 0);
+          const nextEst = String(cloudDay.estFinish || '');
+          const nextAct = String(cloudDay.actFinish || '');
+          const nextNote = String(cloudDay.note || '');
+          if (Number(local.distractions || 0) !== nextDistractions
+            || String(local.est_finish || '') !== nextEst
+            || String(local.act_finish || '') !== nextAct
+            || String(local.note || '') !== nextNote) {
+            result.merged++;
+          }
+          local.distractions = nextDistractions;
+          local.distractions_source = 'auto';
+          local.est_finish = nextEst;
+          local.act_finish = nextAct;
+          local.note = nextNote;
+          local.meta_updated_at = cloudMetaUpdatedAt;
+        } else if (localMetaUpdatedAt > cloudMetaUpdatedAt && localMetaUpdatedAt > 0) {
+          result.localNewer++;
+        } else {
+          // 後台未回傳 meta 時間戳時，只補本機空白欄位，不覆蓋本機已填資料。
+          if (cloudDay.estFinish && !local.est_finish) {
+            local.est_finish = String(cloudDay.estFinish);
+            result.merged++;
+          }
+          if (cloudDay.actFinish && !local.act_finish) {
+            local.act_finish = String(cloudDay.actFinish);
+            result.merged++;
+          }
+          if (cloudDay.note && !local.note) {
+            local.note = String(cloudDay.note);
+            result.merged++;
+          }
+          const cloudDistractions = Math.max(0, Number(cloudDay.distractions || 0) || 0);
+          if (cloudDistractions > Number(local.distractions || 0)) {
+            local.distractions = cloudDistractions;
+            local.distractions_source = 'auto';
+            result.merged++;
+          }
         }
+      });
+
+      return result;
+    }
+
+    async function pullFromCloud(silent = false) {
+      const weekStart = state.weekStart;
+      const weekObj = state.weekObj;
+      try {
+        const data = await jsonpRequest('getWeekState', { weekStart: ymdToSlash(weekStart) });
+        const applied = applyCloudDays(data.days, weekStart, weekObj);
         state.syncStatus = 'synced';
         state.settings.lastSyncAt = nowTimeHHMM();
-        state.settings.lastSyncMsg = `拉取成功（更新 ${merged} 項）`;
+        state.settings.lastSyncMsg = `拉取成功（更新 ${applied.merged} 項）`;
         saveSettings();
-        saveWeek();
-        renderAll();
+        saveWeek(weekStart, weekObj);
+        if (state.weekStart === weekStart) renderAll();
+        else updateSyncUI();
         if (!silent) {
-          showToast(merged > 0 ? `已同步並更新 ${merged} 項雲端紀錄！` : '同步完成，目前無新的雲端項目', '🔄');
+          showToast(applied.merged > 0 ? `已同步並更新 ${applied.merged} 項雲端紀錄！` : '同步完成，目前無新的雲端項目', '🔄');
         }
+        if (applied.localNewer > 0) schedulePush(weekStart, weekObj);
         return true;
       } catch (err) {
         state.syncStatus = 'error';
-        state.settings.lastSyncMsg = '離線暫存（尚未連上後台）';
+        state.settings.lastSyncMsg = `離線暫存（${err.message || '尚未連上後台'}）`;
         saveSettings();
         updateSyncUI();
         if (!silent) {
@@ -852,101 +1107,61 @@
       }
     }
 
-    async function pushToCloud(silent = false) {
-      const url = state.settings.scriptUrl || DEFAULT_SCRIPT_URL;
-      const weekRange = `${ymdToSlash(state.weekStart)}～${ymdToSlash(addDays(state.weekStart, 6))}`;
-      const records = [];
+    function schedulePush(weekStart = state.weekStart, weekObj = state.weekObj) {
+      state.syncStatus = 'local';
+      state.settings.lastSyncMsg = '本機已更新，等待同步';
+      updateSyncUI();
+      if (state.syncTimers[weekStart]) clearTimeout(state.syncTimers[weekStart]);
+      state.syncTimers[weekStart] = setTimeout(() => {
+        delete state.syncTimers[weekStart];
+        pushToCloud(true, weekStart, weekObj);
+      }, 700);
+    }
 
-      DAY_DEFS.forEach((def) => {
-        const ymd = addDays(state.weekStart, def.offset);
-        const slashDate = ymdToSlash(ymd);
-        const d = getDay(def.offset);
-
-        if (def.offset >= 2 && def.offset <= 5) {
-          if (d.pig_zh_done) {
-            records.push({
-              week: weekRange,
-              date: slashDate,
-              day: def.label,
-              task: '國文：互動式頁面',
-              done: true,
-              time: d.act_finish || '',
-              distractions: Number(d.distractions || 0),
-              note: d.pig_zh_source === 'parent' ? '來源：家長手動補勾' : '來源：作戰棋盤同步',
-            });
-          }
-          if (d.pig_math_done) {
-            records.push({
-              week: weekRange,
-              date: slashDate,
-              day: def.label,
-              task: '數學：互動破案',
-              done: true,
-              time: d.act_finish || '',
-              distractions: Number(d.distractions || 0),
-              note: d.pig_math_source === 'parent' ? '來源：家長手動補勾' : '來源：作戰棋盤同步',
-            });
-          }
-        }
-        if (def.offset >= 1 && def.offset <= 5 && d.pig_eng_listen) {
-          records.push({
-            week: weekRange,
-            date: slashDate,
-            day: def.label,
-            task: '英文：聽英文',
-            done: true,
-            time: d.act_finish || '',
-            distractions: Number(d.distractions || 0),
-            note: '來源：作戰棋盤手動',
-          });
-        }
-        if (def.offset >= 2 && def.offset <= 6 && d.school_hw) {
-          records.push({
-            week: weekRange,
-            date: slashDate,
-            day: def.label,
-            task: '學校作業',
-            done: true,
-            time: d.act_finish || '',
-            distractions: Number(d.distractions || 0),
-            note: '來源：作戰棋盤手動',
-          });
-        }
-        if (d.violin) {
-          records.push({
-            week: weekRange,
-            date: slashDate,
-            day: def.label,
-            task: '小提琴練琴 15 分鐘',
-            done: true,
-            time: '15分鐘',
-            distractions: Number(d.distractions || 0),
-            note: '來源：作戰棋盤手動',
-          });
-        }
+    function pushToCloud(silent = false, weekStart = state.weekStart, weekObj = state.weekObj) {
+      return new Promise((resolve) => {
+        state.pushQueue.push({ silent, weekStart, weekObj, resolve });
+        processPushQueue();
       });
+    }
 
-      const payload = { action: 'syncChecklist', records };
+    async function processPushQueue() {
+      if (state.pushInFlight) return;
+      state.pushInFlight = true;
+      while (state.pushQueue.length > 0) {
+        const job = state.pushQueue.shift();
+        let ok = false;
+        try {
+          ok = await performPush(job.silent, job.weekStart, job.weekObj);
+        } catch (err) {
+          ok = false;
+        }
+        job.resolve(ok);
+      }
+      state.pushInFlight = false;
+    }
+
+    async function performPush(silent, weekStart, weekObj) {
+      const days = DAY_DEFS.map((def) => buildDayPayload(def.offset, weekStart, weekObj));
       try {
-        await fetch(url, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload),
-        });
+        const data = await jsonpRequest('syncWeekChecklist', { days });
+        const applied = applyCloudDays(data.days, weekStart, weekObj);
         state.syncStatus = 'synced';
         state.settings.lastSyncAt = nowTimeHHMM();
-        state.settings.lastSyncMsg = `已推送 ${records.length} 筆完成紀錄至試算表`;
+        state.settings.lastSyncMsg = `本週檢核已同步${applied.merged ? `（合併 ${applied.merged} 項）` : ''}`;
         saveSettings();
-        updateSyncUI();
-        if (!silent) showToast(`已同步 ${records.length} 筆紀錄至試算表！`, '☁️');
+        saveWeek(weekStart, weekObj);
+        if (state.weekStart === weekStart) renderAll();
+        else updateSyncUI();
+        if (!silent) showToast('本週檢核已同步至試算表！', '☁️');
         return true;
       } catch (err) {
         state.syncStatus = 'error';
-        state.settings.lastSyncMsg = '推送暫存本地';
+        state.settings.lastSyncMsg = `離線暫存（${err.message || '推送失敗'}）`;
         saveSettings();
+        saveWeek(weekStart, weekObj);
         updateSyncUI();
-        if (!silent) showToast('網路暫時異常，紀錄已保存在本地端', 'ℹ️');
+        if (!silent) showToast('同步失敗，紀錄已離線暫存於本機', '⚠️');
         return false;
       }
     }
@@ -1231,11 +1446,10 @@
       container.querySelectorAll('button[data-toggle-field]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const field = btn.dataset.toggleField;
-          d[field] = !d[field];
-          if (field === 'pig_zh_done') d.pig_zh_source = 'manual';
-          if (field === 'pig_math_done') d.pig_math_source = 'manual';
+          setTaskState(d, field, !d[field], 'manual');
           saveWeek();
           renderAll();
+          schedulePush();
           if (d[field]) showToast('已完成一格任務！', '✨');
         });
       });
@@ -1244,7 +1458,9 @@
       container.querySelectorAll('input[data-time-field]').forEach((inp) => {
         inp.addEventListener('change', () => {
           d[inp.dataset.timeField] = inp.value;
+          touchDayMeta(d);
           saveWeek();
+          schedulePush();
         });
       });
 
@@ -1254,9 +1470,11 @@
           const delta = Number(btn.dataset.distDelta);
           d.distractions = Math.max(0, Number(d.distractions || 0) + delta);
           d.distractions_source = 'manual';
-          if (d.distractions <= 5) d.burpees_done = false;
+          if (d.distractions <= 5 && d.burpees_done) setTaskState(d, 'burpees_done', false, 'manual');
+          touchDayMeta(d);
           saveWeek();
           renderAll();
+          schedulePush();
         });
       });
 
@@ -1336,6 +1554,7 @@
           if (!state.weekObj.heartTimes[k]) state.weekObj.heartTimes[k] = { est: '', act: '' };
           state.weekObj.heartTimes[k][t] = inp.value;
           saveWeek();
+          schedulePush();
         });
       });
     }
@@ -1343,17 +1562,72 @@
     /*************************************************************************
      * 九、 戰報複製、兌換卡、家長密碼鎖
      *************************************************************************/
-    function copyWeeklyReport() {
+    async function copyWeeklyReport() {
       const wp = getWeekProgress();
       const lines = [
-        `【吟珞神探｜每週自主作戰戰報】`,
+        '【吟珞神探｜每週自主作戰戰報】',
         `週次：${getWeekRangeText(state.weekStart)}`,
         `本週總進度：${wp.done} / ${wp.total}（${wp.pct}%）`,
       ];
       if (wp.pct === 100 && wp.total > 0) {
         lines.push(`本週全勤獎勵：${getRewardTitle()}`);
       }
-      document.body.removeChild(ta);
+      lines.push('');
+
+      DAY_DEFS.forEach((def) => {
+        const ymd = addDays(state.weekStart, def.offset);
+        const day = getDay(def.offset);
+        const required = getRequiredChecklistKeys(def.offset);
+        const unfinished = required.filter((taskId) => !day[taskId]);
+        const doneCount = required.length - unfinished.length;
+        const onlineMinutes = required.reduce((sum, taskId) => {
+          if (!day[taskId]) return sum;
+          if (taskId === 'violin') return sum + 15;
+          return sum + Math.max(0, Number((day.task_meta[taskId] || {}).minutes || 0) || 0);
+        }, 0);
+        lines.push(`${ymdToSlash(ymd)} ${def.label}｜完成 ${doneCount}/${required.length}`);
+        lines.push(`未完成：${unfinished.length ? unfinished.map((taskId) => TASK_LABELS[taskId] || taskId).join('、') : '無'}`);
+        const details = [];
+        if (onlineMinutes > 0) details.push(`線上耗時 ${onlineMinutes} 分`);
+        if (day.est_finish) details.push(`預估完成 ${day.est_finish}`);
+        if (day.act_finish) details.push(`實際完成 ${day.act_finish}`);
+        details.push(`分心 ${Number(day.distractions || 0)} 次`);
+        if (day.note) details.push(`備註：${day.note}`);
+        lines.push(details.join('｜'));
+        lines.push('');
+      });
+
+      const text = lines.join('\n').trim();
+      let copied = false;
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        } catch (e) {
+          copied = false;
+        }
+      }
+      if (!copied) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.pointerEvents = 'none';
+        document.body.appendChild(ta);
+        try {
+          ta.focus();
+          ta.select();
+          ta.setSelectionRange(0, ta.value.length);
+          copied = document.execCommand('copy');
+        } catch (e) {
+          copied = false;
+        } finally {
+          if (ta.parentNode) ta.parentNode.removeChild(ta);
+        }
+      }
+      showToast(copied ? '每週戰報已複製！' : '複製失敗，請再試一次', copied ? '📋' : '⚠️');
+      return copied;
     }
 
     function openRewardModal() {
@@ -1423,6 +1697,74 @@
       openParentModal();
     }
 
+    function stableOverviewRecordId(row) {
+      const seed = [row.date, row.subject, row.source, row.range, row.note].join('|');
+      let hash = 5381;
+      for (let i = 0; i < seed.length; i++) {
+        hash = ((hash << 5) + hash + seed.charCodeAt(i)) >>> 0;
+      }
+      return `overview-${hash.toString(36)}-${seed.length}`;
+    }
+
+    function normalizeOverviewRow(raw, indexLabel, errors) {
+      const item = raw && typeof raw === 'object' ? raw : {};
+      const date = normalizeSlashDate(item.date || ymdToSlash(toYMD(new Date())));
+      const subject = String(item.subject || '').trim();
+      const source = String(item.source || '').trim();
+      const range = String(item.range || '').trim();
+      const note = String(item.note || '').trim();
+      if (!date) errors.push(`${indexLabel}：日期格式需為 yyyy/MM/dd`);
+      if (!subject) errors.push(`${indexLabel}：缺少科目`);
+      if (!source) errors.push(`${indexLabel}：缺少來源`);
+      if (!range) errors.push(`${indexLabel}：缺少已練範圍`);
+      if (!date || !subject || !source || !range) return null;
+      const row = { date, subject, source, range, note };
+      row.recordId = String(item.recordId || stableOverviewRecordId(row)).trim();
+      return row;
+    }
+
+    function parseOverviewImport(text) {
+      const clean = String(text || '').trim();
+      const rows = [];
+      const errors = [];
+      if (!clean) return { rows, errors: ['請先貼上 Gemini 彙整結果'] };
+
+      if (clean.startsWith('[') || clean.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(clean);
+          const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.rows) ? parsed.rows : null);
+          if (!list) return { rows, errors: ['JSON 需為陣列，或包含 rows 陣列'] };
+          list.forEach((item, idx) => {
+            const row = normalizeOverviewRow(item, `第 ${idx + 1} 筆`, errors);
+            if (row) rows.push(row);
+          });
+        } catch (e) {
+          return { rows, errors: [`JSON 格式錯誤：${e.message}`] };
+        }
+        return { rows, errors };
+      }
+
+      clean.split(/\r?\n/).forEach((line, idx) => {
+        if (!line.trim()) return;
+        const cells = line.split('\t').map((cell) => cell.trim());
+        const joined = cells.join(' ');
+        if (idx === 0 && joined.includes('科目') && (joined.includes('來源') || joined.includes('範圍'))) return;
+        if (cells.length < 4) {
+          errors.push(`第 ${idx + 1} 行：TSV 至少需有日期、科目、來源、範圍四欄（以 Tab 分隔）`);
+          return;
+        }
+        const row = normalizeOverviewRow({
+          date: cells[0],
+          subject: cells[1],
+          source: cells[2],
+          range: cells[3],
+          note: cells.slice(4).join(' '),
+        }, `第 ${idx + 1} 行`, errors);
+        if (row) rows.push(row);
+      });
+      return { rows, errors };
+    }
+
     function openParentModal() {
       const currentReward = getRewardTitle();
       const rewardPresets = [
@@ -1475,6 +1817,24 @@
           <button type="button" id="btnParentPush" class="min-h-[46px] rounded-2xl bg-academy-green text-white text-xs font-black hover:opacity-95">推送本週至試算表</button>
         </div>
 
+        <div class="border-t border-academy-border pt-4 space-y-2.5">
+          <div>
+            <h3 class="text-xs font-black text-academy-navy">📥 Gemini 已練範圍匯入</h3>
+            <p class="text-[11px] text-academy-muted mt-1">貼上 Gemini 彙整的 JSON 陣列，或 TSV（每行：日期⇥科目⇥來源⇥範圍⇥備註）。日期格式 yyyy/MM/dd；JSON 欄位為 date、subject、source、range、note。</p>
+          </div>
+          <textarea
+            id="parentOverviewImport"
+            rows="6"
+            placeholder='[{"date":"2026/12/28","subject":"國文","source":"心夢想講義","range":"第 6 週字音字形","note":""}]'
+            class="w-full rounded-xl border border-academy-border bg-academy-bg px-3 py-2.5 text-xs font-mono text-academy-navy focus:outline-none focus:border-academy-blue"
+          ></textarea>
+          <div id="parentOverviewPreview" class="text-[11px] font-bold text-academy-muted bg-stone-50 border border-academy-border rounded-xl px-3 py-2">尚未預覽</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btnPreviewOverviewImport" class="min-h-[44px] rounded-xl border border-academy-border bg-white text-xs font-black text-academy-navy">預覽筆數</button>
+            <button type="button" id="btnImportOverview" disabled class="min-h-[44px] rounded-xl bg-academy-blue text-white text-xs font-black disabled:opacity-40 disabled:cursor-not-allowed">確認匯入已練範圍</button>
+          </div>
+        </div>
+
         <div class="border-t border-academy-border pt-4 space-y-2">
           <h3 class="text-xs font-black text-academy-navy">臨時卡關手動補勾（今日：${DAY_DEFS[state.selectedOffset].label}）</h3>
           <div class="grid grid-cols-2 gap-2">
@@ -1521,30 +1881,83 @@
         });
       });
 
-      document.getElementById('btnParentSavePull').addEventListener('click', async () => {
-        state.settings.scriptUrl = document.getElementById('parentScriptUrl').value.trim() || DEFAULT_SCRIPT_URL;
+      const saveScriptUrlFromParent = () => {
+        const value = document.getElementById('parentScriptUrl').value.trim();
+        state.settings.scriptUrl = (!value || (value === LEGACY_SCRIPT_URL && DEFAULT_SCRIPT_URL !== LEGACY_SCRIPT_URL))
+          ? DEFAULT_SCRIPT_URL
+          : value;
+        document.getElementById('parentScriptUrl').value = state.settings.scriptUrl;
         saveSettings();
+      };
+      document.getElementById('btnParentSavePull').addEventListener('click', async () => {
+        saveScriptUrlFromParent();
         await pullFromCloud(false);
       });
       document.getElementById('btnParentPush').addEventListener('click', async () => {
-        state.settings.scriptUrl = document.getElementById('parentScriptUrl').value.trim() || DEFAULT_SCRIPT_URL;
-        saveSettings();
+        saveScriptUrlFromParent();
         await pushToCloud(false);
+      });
+
+      const overviewInput = document.getElementById('parentOverviewImport');
+      const overviewPreview = document.getElementById('parentOverviewPreview');
+      const overviewImportBtn = document.getElementById('btnImportOverview');
+      let overviewRows = [];
+      const refreshOverviewPreview = () => {
+        const parsed = parseOverviewImport(overviewInput.value);
+        overviewRows = parsed.errors.length ? [] : parsed.rows;
+        overviewImportBtn.disabled = overviewRows.length === 0;
+        if (parsed.errors.length) {
+          overviewPreview.className = 'text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2 whitespace-pre-line';
+          overviewPreview.textContent = parsed.errors.slice(0, 5).join('\n');
+          return parsed;
+        }
+        const sample = overviewRows.slice(0, 5)
+          .map((row) => `${row.date}｜${row.subject}｜${row.source}｜${row.range}${row.note ? `｜${row.note}` : ''}`)
+          .join('\n');
+        overviewPreview.className = 'text-[11px] font-bold text-academy-navy bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 whitespace-pre-line';
+        overviewPreview.textContent = `預覽：共 ${overviewRows.length} 筆${sample ? `\n${sample}` : ''}${overviewRows.length > 5 ? '\n…' : ''}`;
+        return parsed;
+      };
+      overviewInput.addEventListener('input', refreshOverviewPreview);
+      document.getElementById('btnPreviewOverviewImport').addEventListener('click', refreshOverviewPreview);
+      overviewImportBtn.addEventListener('click', async () => {
+        const parsed = refreshOverviewPreview();
+        if (parsed.errors.length || !overviewRows.length) return;
+        saveScriptUrlFromParent();
+        overviewImportBtn.disabled = true;
+        overviewImportBtn.textContent = '匯入中…';
+        try {
+          const data = await jsonpRequest('importOverview', { rows: overviewRows });
+          const added = Number(data.added || 0);
+          const skipped = Number(data.skipped || 0);
+          overviewPreview.className = 'text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2';
+          overviewPreview.textContent = `匯入完成：新增 ${added} 筆，略過重複 ${skipped} 筆。`;
+          overviewInput.value = '';
+          overviewRows = [];
+          showToast(`已練範圍匯入完成（新增 ${added}、略過 ${skipped}）`, '📥');
+        } catch (err) {
+          overviewPreview.className = 'text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2';
+          overviewPreview.textContent = `匯入失敗：${err.message || '無法連上後台'}。內容已保留，可稍後重試。`;
+          overviewImportBtn.disabled = false;
+          showToast('已練範圍匯入失敗，內容已保留', '⚠️');
+        } finally {
+          overviewImportBtn.textContent = '確認匯入已練範圍';
+        }
       });
       document.getElementById('btnForceZh').addEventListener('click', () => {
         const d = getDay(state.selectedOffset);
-        d.pig_zh_done = !d.pig_zh_done;
-        d.pig_zh_source = 'parent';
+        setTaskState(d, 'pig_zh_done', !d.pig_zh_done, 'parent');
         saveWeek();
         renderAll();
+        schedulePush();
         showToast('已由家長更新國文互動狀態', '🛠️');
       });
       document.getElementById('btnForceMath').addEventListener('click', () => {
         const d = getDay(state.selectedOffset);
-        d.pig_math_done = !d.pig_math_done;
-        d.pig_math_source = 'parent';
+        setTaskState(d, 'pig_math_done', !d.pig_math_done, 'parent');
         saveWeek();
         renderAll();
+        schedulePush();
         showToast('已由家長更新數學互動狀態', '🛠️');
       });
     }
@@ -1570,20 +1983,26 @@
       document.getElementById('btnCopyReport').addEventListener('click', copyWeeklyReport);
 
       document.getElementById('btnQuickSync').addEventListener('click', async () => {
-        await pushToCloud(true);
-        await pullFromCloud(false);
+        const pushed = await pushToCloud(true);
+        const pulled = await pullFromCloud(false);
+        if (!pushed || !pulled) {
+          state.syncStatus = 'error';
+          updateSyncUI();
+        }
       });
 
       document.getElementById('btnPrevWeek').addEventListener('click', () => {
         state.weekStart = addDays(state.weekStart, -7);
         state.weekObj = loadWeek(state.weekStart);
         renderAll();
+        pullFromCloud(true);
       });
 
       document.getElementById('btnNextWeek').addEventListener('click', () => {
         state.weekStart = addDays(state.weekStart, 7);
         state.weekObj = loadWeek(state.weekStart);
         renderAll();
+        pullFromCloud(true);
       });
 
       document.getElementById('btnGoToday').addEventListener('click', () => {
@@ -1592,6 +2011,7 @@
         state.weekObj = loadWeek(state.weekStart);
         state.view = 'daily';
         renderAll();
+        pullFromCloud(true);
       });
 
       // 家長密碼鎖事件
