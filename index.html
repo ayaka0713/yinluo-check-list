@@ -1288,6 +1288,20 @@
       `;
     }
 
+    // 啟動站入口：點進國文大富翁／數學豬探長（不改任務 key 與後台同步）
+    function entryLinkHTML(url, label, done) {
+      return `
+        <a href="${url}" target="_blank" rel="noopener"
+           class="w-full min-h-[48px] px-3.5 py-2.5 rounded-2xl border-2 border-dashed text-center flex items-center justify-center gap-2 font-black text-sm transition active:scale-[0.99] ${
+             done
+               ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+               : 'border-academy-amber bg-academy-amberBg text-amber-900 hover:bg-amber-100'
+           }">
+          <span>${done ? '✅ 已完成，可再進去多玩複習' : label}</span><span aria-hidden="true">➜</span>
+        </a>
+      `;
+    }
+
     function renderDailyView() {
       const container = document.getElementById('viewDaily');
       const offset = state.selectedOffset;
@@ -1295,6 +1309,13 @@
       const d = getDay(offset);
       const ymd = addDays(state.weekStart, offset);
       const cards = [];
+      const dayProg = getDayProgress(offset);
+      cards.push(`
+        <section class="bg-gradient-to-r from-amber-100 via-amber-50 to-emerald-50 border-2 border-academy-amber rounded-3xl p-4 shadow-sm">
+          <h2 class="text-base font-black text-academy-navy">🚀 吟珞今日啟動站（${def.label} ${formatMD(ymd)}）</h2>
+          <p class="text-xs font-bold text-academy-muted mt-1">今日已完成 ${dayProg.done} / ${dayProg.total} 項。國文、數學點入口進去玩，完成自動勾選；其他任務自己勾。守住 21:30 結算、22:00 熄燈。</p>
+        </section>
+      `);
 
       // 模組 1：心夢想作業
       const hdRows = [];
@@ -1352,7 +1373,9 @@
           ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">家長補勾</span>'
           : '';
         pigRows.push(checkRowHTML('pig_zh_done', '國文：《科舉大富翁》或互動式頁面', '完成當日題目後台自動打勾，亦可手動切換', zhBadge, d.pig_zh_done));
+        pigRows.push(entryLinkHTML('https://ayaka0713.github.io/yinluo-chinese/', '🎲 進入國文大富翁（約15分）', d.pig_zh_done));
         pigRows.push(checkRowHTML('pig_math_done', '數學：互動破案闖關', '完成當日題目後台自動打勾，亦可手動切換', mathBadge, d.pig_math_done));
+        pigRows.push(entryLinkHTML('https://ayaka0713.github.io/yinluo-math/', '🕵️ 進入數學豬探長（約15分）', d.pig_math_done));
         pigRows.push(checkRowHTML('pig_eng_listen', '英文：聽英文練習', '', '', d.pig_eng_listen));
       } else if (offset === 6) {
         pigRows.push(checkRowHTML('pig_math_paper', '數學：週五實體卷 1 張', '紙本動筆計算，完成後手動打勾', '', d.pig_math_paper));
