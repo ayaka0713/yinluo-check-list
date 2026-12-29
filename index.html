@@ -1203,7 +1203,7 @@
       if (state.petLoading) return;
       state.petLoading = true;
       try {
-        const data = await jsonpRequest('getPetState', {});
+        const data = await jsonpRequest('getPetState', {}, 60000);
         state.pet = data.pet;
         renderAll();
         if (!document.getElementById('petModal').classList.contains('hidden')) renderPetModal();
@@ -1259,7 +1259,7 @@
     }
     async function petRequest(action, payload) {
       try {
-        const data = await jsonpRequest(action, payload || {});
+        const data = await jsonpRequest(action, payload || {}, 60000);
         if (data.pet) state.pet = data.pet;
         state.petMessage = data.message || '';
         renderAll(); renderPetModal();
