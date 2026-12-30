@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>吟珞的小動物世界</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif;background:#2b211c;color:#fff7ed}
+button,input,select{font:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent}button:active{transform:scale(.96)}button:disabled{opacity:.42;cursor:not-allowed}
+.wrap{max-width:760px;margin:0 auto;padding:14px 14px 36px}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 14px}
+h1{font-size:28px;margin:0}.back{border:0;border-radius:999px;background:#f08a68;color:#fff;font-weight:900;padding:13px 18px}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.pill{background:#45352d;border:1px solid #6b5245;border-radius:999px;padding:8px 12px;font-weight:900}
+.scene{position:relative;height:min(58vh,470px);min-height:380px;overflow:hidden;border-radius:32px;border:3px solid #f2d5a0;background:linear-gradient(#ffe8d6 0 72%,#f4c48d 72%);box-shadow:0 18px 40px rgba(0,0,0,.28)}
+.scene.garden{background:linear-gradient(#bfe8ff 0 58%,#8fd18b 58%)}.scene.reading{background:linear-gradient(#e9ddff 0 72%,#c9a27a 72%)}.scene.training{background:linear-gradient(#d9f3ff 0 72%,#f7c873 72%)}
+.window{position:absolute;left:24px;top:26px;width:118px;height:118px;border:9px solid #fff;border-radius:20px;background:linear-gradient(#bfe8ff,#e8fbff);overflow:hidden}
+.window:before,.window:after{content:'';position:absolute;background:#fff}.window:before{left:50%;top:0;width:7px;height:100%}.window:after{top:50%;left:0;width:100%;height:7px}
+.sun{position:absolute;left:14px;top:10px;font-size:34px}.cloud{position:absolute;right:12px;bottom:14px;font-size:27px}
+.picture{position:absolute;right:92px;top:30px;width:82px;height:66px;border:7px solid #b7793f;border-radius:12px;background:linear-gradient(#fff7d6,#ffd6e7);display:flex;align-items:center;justify-content:center;font-size:34px}
+.door{position:absolute;right:28px;bottom:0;width:78px;height:154px;border-radius:40px 40px 0 0;background:#8b5a2b;border:6px solid #6f421d}.door:after{content:'';position:absolute;right:11px;top:74px;width:11px;height:11px;border-radius:50%;background:#ffd166}
+.rug{position:absolute;left:50%;bottom:20px;width:270px;height:66px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse,#fff1f2 0 38%,#fda4af 39% 62%,#fff7ed 63%)}
+.decor{position:absolute;font-size:52px;filter:drop-shadow(0 4px 3px rgba(0,0,0,.18))}.bed{left:22px;bottom:24px}.lamp{left:150px;bottom:88px;font-size:42px}.plant{left:30px;bottom:126px;font-size:40px}.books{right:122px;bottom:84px;font-size:42px}.tent{left:104px;bottom:20px;font-size:64px}.gardenDecor{right:10px;bottom:10px;font-size:40px}.tree{left:10px;top:150px;font-size:52px}
+.speech{position:absolute;left:50%;top:18px;transform:translateX(-50%);z-index:5;max-width:78%;background:#fff;color:#1e3a5f;border:2px solid #f2c879;border-radius:18px;padding:9px 13px;font-weight:900;text-align:center;box-shadow:0 5px 16px rgba(0,0,0,.14)}
+.speech:after{content:'';position:absolute;left:50%;bottom:-9px;width:14px;height:14px;background:#fff;border-right:2px solid #f2c879;border-bottom:2px solid #f2c879;transform:translateX(-50%) rotate(45deg)}
+.actor{position:absolute;left:50%;bottom:26px;width:205px;height:205px;padding:0;border:0;background:transparent;z-index:4;animation:idle 1.8s ease-in-out infinite;filter:drop-shadow(0 10px 6px rgba(0,0,0,.2))}
+.actor svg{width:100%;height:100%;overflow:visible}.actor.jump{animation:jump .72s ease-in-out}.actor.spin{animation:spin .8s ease-in-out}.actor.wiggle{animation:wiggle .7s ease-in-out}
+.accessory{position:absolute;left:50%;bottom:196px;transform:translateX(-20px);z-index:5;font-size:40px;pointer-events:none}
+.growth{position:absolute;right:18px;top:44px;bottom:30px;width:58px;z-index:3;color:#b45309;font-size:11px;font-weight:900;text-align:right}.growth .line{position:absolute;right:18px;top:24px;bottom:0;width:7px;border-radius:99px;background:#fff;border:2px solid #f0a6c0}.growth span{position:absolute;right:0;transform:translateY(-50%)}.growth b{position:absolute;right:30px;transform:translateY(-50%);background:#e879b8;color:#fff;border-radius:99px;padding:2px 7px;white-space:nowrap}
+.effect{position:absolute;z-index:6;font-size:32px;pointer-events:none;animation:float 1.15s ease-out forwards}
+@keyframes idle{0%,100%{transform:translateX(-50%) translateY(0) rotate(-1deg)}50%{transform:translateX(-50%) translateY(-8px) rotate(1deg)}}
+@keyframes jump{0%,100%{transform:translateX(-50%) translateY(0)}35%{transform:translateX(-50%) translateY(-48px) scale(1.06) rotate(-5deg)}65%{transform:translateX(-50%) translateY(-10px) scale(.96) rotate(4deg)}}
+@keyframes spin{0%{transform:translateX(-50%) rotate(0)}55%{transform:translateX(-50%) rotate(360deg) scale(1.08)}100%{transform:translateX(-50%) rotate(360deg)}}
+@keyframes wiggle{0%,100%{transform:translateX(-50%) rotate(0)}25%{transform:translateX(-58%) rotate(-8deg)}55%{transform:translateX(-42%) rotate(8deg)}80%{transform:translateX(-54%) rotate(-4deg)}}
+@keyframes float{0%{opacity:0;transform:translateY(12px) scale(.7)}20%{opacity:1}100%{opacity:0;transform:translateY(-78px) scale(1.25) rotate(12deg)}}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.tabs button,.action,.gameBtn,.shop button{border:2px solid #6b5245;background:#45352d;color:#fff7ed;border-radius:18px;padding:13px 8px;font-weight:900}
+.tabs button.on{background:#f08a68;border-color:#f08a68;color:#fff}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.card{background:#3a2d27;border:1px solid #5d463a;border-radius:24px;padding:16px;margin-top:14px}.card h2{margin:0 0 12px;font-size:18px}.muted{color:#d8c3b5;font-weight:700;line-height:1.55}
+.primary{width:100%;border:0;border-radius:20px;background:#22a06b;color:#fff;padding:16px;font-weight:900;font-size:17px;margin-top:12px}
+.setup label{display:block;font-weight:900;margin:14px 0 6px}.setup select,.setup input{width:100%;padding:14px;border-radius:16px;border:2px solid #f2c879;font-weight:800}
+.shop{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1e3a5f;color:#fff;border-radius:999px;padding:12px 18px;font-weight:900;opacity:0;pointer-events:none;transition:.2s;z-index:20;max-width:92vw;text-align:center}.toast.show{opacity:1}
+@media(max-width:560px){h1{font-size:23px}.actor{width:178px;height:178px}.scene{min-height:350px}.grid{grid-template-columns:repeat(2,1fr)}}
+</style></head><body><main class="wrap">
+<div class="top"><h1>🏠 小動物世界</h1><button class="back" onclick="location.href='./'">回到檢核表</button></div>
+<div id="app"><p class="muted">正在打開小動物世界…</p></div></main><div class="toast" id="toast"></div>
+<script>
+const API='https://script.google.com/macros/s/AKfycbw9KB8ZS-fLndh_YNTwaMf9hBGebMVSFmSuvqMDffPDKY_ps4r7zFR56c7EvVEjuM1Z/exec';
+const PARENT_PIN='0109';let pet=null,scene='living',message='',game=null;
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function jsonp(action,payload={}){return new Promise((resolve,reject)=>{const cb='cb'+Date.now()+Math.floor(Math.random()*99999);const s=document.createElement('script');const t=setTimeout(()=>{cleanup();reject(new Error('連線逾時，請重新整理'))},60000);function cleanup(){clearTimeout(t);delete window[cb];s.remove()}window[cb]=d=>{cleanup();resolve(d)};s.onerror=()=>{cleanup();reject(new Error('連線失敗'))};s.src=API+'?action='+encodeURIComponent(action)+'&payload='+encodeURIComponent(JSON.stringify(payload))+'&callback='+cb;document.body.appendChild(s)})}
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2600)}
+function chime(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.setValueAtTime(.08,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.25);o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+.25)}catch(e){}}
+function petSVG(species = 'dog', coat = '奶油黃') {
+      const coats = { '奶油黃':['#f6b352','#fff3d6','#d97706'], '雪白':['#ffffff','#fff7ed','#cbd5e1'], '巧克力':['#8b5a2b','#f5deb3','#5b3413'], '灰灰':['#9ca3af','#f3f4f6','#4b5563'], '橘子':['#fb923c','#ffedd5','#c2410c'] };
+      const [main, cream, dark] = coats[coat] || coats['奶油黃'];
+      const ears = {
+        dog:`<ellipse cx="42" cy="72" rx="24" ry="48" fill="${dark}" transform="rotate(18 42 72)"/><ellipse cx="158" cy="72" rx="24" ry="48" fill="${dark}" transform="rotate(-18 158 72)"/>`,
+        cat:`<path d="M48 58 L62 16 L92 48 Z" fill="${main}" stroke="#7c4a1d" stroke-width="4" stroke-linejoin="round"/><path d="M152 58 L138 16 L108 48 Z" fill="${main}" stroke="#7c4a1d" stroke-width="4" stroke-linejoin="round"/><path d="M58 48 L64 30 L80 46 Z" fill="#fda4af"/><path d="M142 48 L136 30 L120 46 Z" fill="#fda4af"/>`,
+        rabbit:`<ellipse cx="66" cy="38" rx="17" ry="42" fill="${main}" stroke="#7c4a1d" stroke-width="4"/><ellipse cx="134" cy="38" rx="17" ry="42" fill="${main}" stroke="#7c4a1d" stroke-width="4"/><ellipse cx="66" cy="42" rx="8" ry="28" fill="#fda4af"/><ellipse cx="134" cy="42" rx="8" ry="28" fill="#fda4af"/>`,
+        panda:`<circle cx="48" cy="48" r="25" fill="#374151"/><circle cx="152" cy="48" r="25" fill="#374151"/>`,
+        fox:`<path d="M42 66 L52 12 L94 48 Z" fill="${main}" stroke="#7c4a1d" stroke-width="4" stroke-linejoin="round"/><path d="M158 66 L148 12 L106 48 Z" fill="${main}" stroke="#7c4a1d" stroke-width="4" stroke-linejoin="round"/><path d="M54 50 L58 28 L80 46 Z" fill="#fff7ed"/><path d="M146 50 L142 28 L120 46 Z" fill="#fff7ed"/>`,
+      }[species] || '';
+      const tail = species === 'fox'
+        ? `<path d="M146 154 Q196 138 184 96 Q214 142 166 176 Z" fill="${main}" stroke="#7c4a1d" stroke-width="4"/><path d="M184 96 Q198 122 188 146 Q176 124 184 96" fill="#fff7ed"/>`
+        : species === 'cat' ? `<path d="M148 166 Q196 150 182 104" fill="none" stroke="${main}" stroke-width="18" stroke-linecap="round"/><path d="M148 166 Q196 150 182 104" fill="none" stroke="#7c4a1d" stroke-width="3" stroke-linecap="round" stroke-dasharray="8 14"/>`
+        : species === 'rabbit' ? `<circle cx="158" cy="158" r="22" fill="#fff" stroke="#cbd5e1" stroke-width="3"/>`
+        : `<path d="M148 158 Q188 146 180 112" fill="none" stroke="${dark}" stroke-width="15" stroke-linecap="round"/>`;
+      const faceMark = species === 'panda'
+        ? `<ellipse cx="72" cy="92" rx="17" ry="23" fill="#374151" transform="rotate(-18 72 92)"/><ellipse cx="128" cy="92" rx="17" ry="23" fill="#374151" transform="rotate(18 128 92)"/>`
+        : species === 'fox' ? `<path d="M48 104 Q100 168 152 104 Q138 154 100 158 Q62 154 48 104" fill="#fff7ed"/>`
+        : `<ellipse cx="100" cy="118" rx="38" ry="30" fill="${cream}"/>`;
+      const whiskers = (species === 'cat' || species === 'fox') ? `<path d="M28 112 L62 118 M32 128 L62 124 M172 112 L138 118 M168 128 L138 124" stroke="#7c4a1d" stroke-width="3" stroke-linecap="round"/>` : '';
+      const stripes = species === 'cat' ? `<path d="M84 48 L88 64 M100 44 L100 62 M116 48 L112 64" stroke="${dark}" stroke-width="5" stroke-linecap="round"/>` : '';
+      return `<svg viewBox="0 0 200 200" role="img" aria-label="小動物">
+        ${tail}${ears}
+        <ellipse cx="100" cy="164" rx="48" ry="34" fill="${main}" stroke="#7c4a1d" stroke-width="4"/>
+        <ellipse cx="100" cy="168" rx="27" ry="24" fill="${cream}"/>
+        <ellipse cx="72" cy="190" rx="18" ry="9" fill="${cream}" stroke="#7c4a1d" stroke-width="3"/>
+        <ellipse cx="128" cy="190" rx="18" ry="9" fill="${cream}" stroke="#7c4a1d" stroke-width="3"/>
+        <circle cx="100" cy="94" r="58" fill="${species === 'panda' ? '#ffffff' : main}" stroke="#7c4a1d" stroke-width="4"/>
+        ${faceMark}${stripes}${whiskers}
+        <circle cx="76" cy="94" r="7" fill="#1f2937"/><circle cx="124" cy="94" r="7" fill="#1f2937"/>
+        <circle cx="79" cy="91" r="2.4" fill="#fff"/><circle cx="127" cy="91" r="2.4" fill="#fff"/>
+        <ellipse cx="58" cy="116" rx="13" ry="8" fill="#fda4af" opacity=".85"/><ellipse cx="142" cy="116" rx="13" ry="8" fill="#fda4af" opacity=".85"/>
+        <path d="M92 112 Q100 106 108 112 Q104 122 100 122 Q96 122 92 112" fill="#ec4899"/>
+        <path d="M100 122 Q100 132 88 130 M100 122 Q100 132 112 130" fill="none" stroke="#7c4a1d" stroke-width="3" stroke-linecap="round"/>
+        <path d="M100 38 Q104 24 118 20 M100 38 Q92 26 80 28" fill="none" stroke="#65a30d" stroke-width="4" stroke-linecap="round"/>
+        <ellipse cx="120" cy="20" rx="10" ry="5" fill="#84cc16" transform="rotate(-24 120 20)"/>
+      </svg>`;
+    }
+function dog(){return pet&&pet.pets&&pet.pets[pet.activePetIndex||0]}
+function left(){return pet?Math.max(0,Math.ceil((Number(pet.careEndsAt||0)-Date.now())/1000)):0}
+function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function feedback(text,icon='💗',motion='jump'){message=text;const sp=document.getElementById('speech');if(sp)sp.textContent=text;const a=document.getElementById('actor');if(a){a.classList.remove('jump','spin','wiggle');void a.offsetWidth;a.classList.add(motion)}const sc=document.getElementById('scene');if(sc){for(let i=0;i<8;i++){const e=document.createElement('span');e.className='effect';e.textContent=i%2?icon:'💗';e.style.left=(38+Math.random()*28)+'%';e.style.bottom=(110+Math.random()*45)+'px';e.style.animationDelay=(i*70)+'ms';sc.appendChild(e);setTimeout(()=>e.remove(),1500)}}toast(text);chime()}
+async function req(action,payload={},text,icon,motion){if(text)feedback(text,icon,motion);try{const d=await jsonp(action,payload);if(d.pet)pet=d.pet;if(d.message)message=d.message;if(d.ok===false)toast(d.error||'沒有成功');render();return d}catch(e){toast(e.message);render();return null}}
+async function load(){try{const d=await jsonp('getPetState');pet=d.pet||d;render()}catch(e){document.getElementById('app').innerHTML='<div class="card"><h2>連不上小動物世界</h2><p class="muted">'+esc(e.message)+'</p><button class="primary" onclick="load()">重新讀取</button></div>'}}
+function sceneDecor(){
+ const icons={cushion:'🛋️',rug:'🟠',lamp:'🪔',plant:'🪴',bookshelf:'📚',tent:'⛺',garden:'🌷',treehouse:'🌳'};
+ const cls={cushion:'bed',lamp:'lamp',plant:'plant',bookshelf:'books',tent:'tent',garden:'gardenDecor',treehouse:'tree'};
+ let h='';
+ if(scene==='living')h='<div class="window"><span class="sun">☀️</span><span class="cloud">☁️</span></div><div class="picture">🌈</div><div class="door"></div><div class="rug"></div><span class="decor bed">🛏️</span>';
+ if(scene==='garden')h='<div class="sun" style="font-size:54px;left:28px;top:24px">☀️</div><span class="decor tree">🌳</span><span class="decor gardenDecor">🌷🌼</span><span class="decor tent">⛺</span><div class="rug"></div>';
+ if(scene==='reading')h='<div class="window"><span class="sun">🌙</span><span class="cloud">⭐</span></div><span class="decor books">📚</span><span class="decor lamp">🪔</span><span class="decor tent">⛺</span><div class="rug"></div>';
+ if(scene==='training')h='<div class="picture">🏅</div><span class="decor plant">🪴</span><span class="decor gardenDecor">🎯</span><div class="rug"></div>';
+ h+=(pet.decorOwned||[]).filter(k=>k!=='rug'&&cls[k]).map(k=>'<span class="decor '+cls[k]+'">'+icons[k]+'</span>').join('');
+ return h;
+}
+function render(){
+ const app=document.getElementById('app');if(!pet){app.innerHTML='<p class="muted">讀取中…</p>';return}
+ if(!pet.setupDone){
+  app.innerHTML='<section class="card setup"><div id="preview" style="width:190px;height:190px;margin:0 auto">'+petSVG('dog','奶油黃')+'</div><h2 style="text-align:center">選一隻你最喜歡的小動物</h2><p class="muted" style="text-align:center">自己選動物、毛色、花紋，再幫牠取名字。</p><label>選擇動物</label><select id="species"><option value="dog">🐶 小狗</option><option value="cat">🐱 小貓</option><option value="rabbit">🐰 兔子</option><option value="panda">🐼 熊貓</option><option value="fox">🦊 狐狸</option></select><label>毛色</label><select id="coat"><option>奶油黃</option><option>雪白</option><option>巧克力</option><option>灰灰</option><option>橘子</option></select><label>花紋</label><select id="pattern"><option>垂耳</option><option>斑點</option><option>條紋</option><option>愛心斑</option></select><label>名字</label><input id="name" maxlength="12" placeholder="幫牠取一個名字"><button class="primary" id="setupBtn">迎接我的小動物</button></section>';
+  const refresh=()=>document.getElementById('preview').innerHTML=petSVG(document.getElementById('species').value,document.getElementById('coat').value);
+  document.getElementById('species').onchange=refresh;document.getElementById('coat').onchange=refresh;
+  document.getElementById('setupBtn').onclick=()=>req('setupPet',{species:document.getElementById('species').value,coat:document.getElementById('coat').value,pattern:document.getElementById('pattern').value,name:document.getElementById('name').value.trim()||'小布丁'},'歡迎新朋友回家！','🎉','jump');
+  return;
+ }
+ const d=dog(),l=left(),inCare=l>0,cm=14+Math.min(18,Math.floor((d.xp||0)/12));
+ const acc={bow:'🎀',scarf:'🧣',hat:'🎩',glasses:'👓',cape:'🦸'}[pet.equipped]||'';
+ const tabs=[['living','🏠 客廳'],['garden','🌳 庭院'],['reading','📚 閱讀角'],['training','🏅 訓練場']];
+ const actions=[['feed','🍖 餵食','開心吃東西！','🍖','jump'],['pet','🤲 摸摸','把頭靠過來了～','💗','wiggle'],['walk','🌳 散步探險','出門探險！','🌳','jump'],['bath','🛁 洗澡','洗得香香的！','🫧','wiggle'],['groom','🪮 梳毛','毛蓬蓬軟軟！','✨','wiggle'],['endCare','🌙 結束休息','去休息了','🌙','wiggle']];
+ const tricks=Object.keys(pet.tricks||{});
+ const decor=Object.entries(pet.decorCatalog||{}),ward=Object.entries(pet.wardrobeCatalog||{});
+ app.innerHTML=
+ '<div class="stats"><span class="pill">⭐ '+pet.stars+'</span><span class="pill">🍖 '+pet.food+'</span><span class="pill">🎟️ 相遇券 '+pet.week.tickets+'</span><span class="pill">今日檢核 '+pet.todayDoneCount+' 項</span><span class="pill">'+(inCare?'照顧時間 '+fmt(l):pet.careClaimedToday?'今天已照顧，休息中':pet.careUnlocked?'照顧已解鎖':'還差 '+pet.remainingToUnlock+' 項解鎖')+'</span></div>'+
+ '<section class="scene '+scene+'" id="scene">'+sceneDecor()+'<div class="growth"><div style="position:absolute;right:0;top:0">成長牆</div><div class="line"></div><span style="top:12%">32</span><span style="top:38%">24</span><span style="top:64%">16</span><span style="top:90%">8</span><b style="top:'+Math.max(12,Math.min(90,90-(cm-8)/24*78))+'%">'+cm+'cm</b></div><div class="speech" id="speech">'+esc(message||('我是'+d.name+'，點點我或選一個互動吧！'))+'</div>'+(acc?'<span class="accessory">'+acc+'</span>':'')+'<button class="actor" id="actor" aria-label="摸摸'+esc(d.name)+'">'+petSVG(d.species,d.coat)+'</button></section>'+
+ '<div style="text-align:center;margin-top:14px"><h2 style="margin:0;font-size:28px">'+esc(d.name)+'</h2><p class="muted">'+esc(d.coat)+'・'+esc(d.pattern)+'・成長階段 '+d.stage+'・經驗 '+d.xp+'・開心 '+d.happiness+'/100</p></div>'+
+ '<nav class="tabs">'+tabs.map(([k,label])=>'<button data-scene="'+k+'" class="'+(scene===k?'on':'')+'">'+label+'</button>').join('')+'</nav>'+
+ (!inCare&&pet.careUnlocked&&!pet.careClaimedToday?'<button class="primary" id="claim">開始照顧 5 分鐘</button>':'')+
+ (!inCare&&pet.careClaimedToday?'<button class="primary" id="parentResetCare">媽媽密碼：補玩今日 5 分鐘</button>':'')+
+ '<section class="card"><h2>一起玩</h2><div class="grid">'+actions.map(([a,label])=>'<button class="action" data-action="'+a+'" '+((inCare||a==='endCare')?'':'disabled')+'>'+label+'</button>').join('')+'</div><div class="grid" style="margin-top:9px">'+['躲貓貓','記憶翻牌','節奏拍手'].map(g=>'<button class="gameBtn" data-game="'+g+'" '+(inCare?'':'disabled')+'>🎲 '+g+'</button>').join('')+'</div><div id="gameArea"></div></section>'+
+ '<section class="card"><h2>訓練小技巧</h2><div class="grid">'+tricks.map(t=>{const pct=Math.min(100,((d.tricks||{})[t]||0)*20);return '<button class="action" data-trick="'+esc(t)+'" '+(inCare?'':'disabled')+'>'+esc(t)+' '+(pct>=100?'✓':pct+'%')+'</button>'}).join('')+'</div></section>'+
+ '<section class="card"><h2>小屋裝飾</h2><div class="shop">'+decor.map(([k,v])=>{const owned=(pet.decorOwned||[]).includes(k);return '<button data-decor="'+k+'" '+(owned?'disabled':'')+'>'+(owned?'✓ ':'')+esc(v.name)+'<br>⭐'+v.stars+'</button>'}).join('')+'</div></section>'+
+ '<section class="card"><h2>換裝配件</h2><div class="shop">'+ward.map(([k,v])=>{const owned=(pet.wardrobeOwned||[]).includes(k);return '<button data-ward="'+k+'">'+(pet.equipped===k?'✓ 穿著中 ':owned?'換上 ':'')+esc(v.name)+'<br>⭐'+v.stars+'</button>'}).join('')+'</div></section>'+
+ '<section class="card"><h2>動物收藏冊</h2><p class="muted">本週達 5 項 '+pet.week.qualifyingDays+'/5 天；累積週達標 '+pet.week.qualifyingWeeks+' 週，下一張相遇券進度 '+pet.week.nextAnimalWeekProgress+'/'+pet.week.nextAnimalWeeksNeeded+' 週。</p><p class="muted">'+pet.pets.map(p=>esc(p.name)).join('、')+'</p>'+(pet.week.tickets>0?'<div class="grid2"><input id="adoptName" maxlength="12" placeholder="新朋友名字" style="padding:13px;border-radius:16px;border:0;font-weight:800"><button class="action" id="adopt">用相遇券迎接小貓</button></div>':'')+'</section>'+
+ '<section class="card"><h2>小日記</h2><div class="grid2"><input id="diary" maxlength="160" placeholder="今天和'+esc(d.name)+'…" style="padding:13px;border-radius:16px;border:0;font-weight:800"><button class="action" id="diaryBtn">存起來</button></div><p class="muted">'+(pet.diary||[]).slice(0,5).map(x=>esc(x.date)+' '+esc(x.text)).join('<br>')+'</p></section>'+
+ '<section class="card"><h2>家長控制</h2><p class="muted">重置第一隻，讓孩子自己選動物和取名字；星星、食物、裝飾保留。</p><button class="action" id="resetFirst">重置第一隻</button></section>';
+ document.querySelectorAll('[data-scene]').forEach(b=>b.onclick=()=>{scene=b.dataset.scene;message={living:'回到溫暖的客廳了',garden:'庭院有花香和陽光',reading:'閱讀角安安靜靜的',training:'訓練場準備好了'}[scene];render()});
+ document.getElementById('actor').onclick=()=>{if(left()>0)req('petAction',{actionType:'pet'},d.name+' 把頭靠過來了～','💗','wiggle');else feedback(d.name+' 在等你完成檢核喔','💗','wiggle')};
+ const claim=document.getElementById('claim');if(claim)claim.onclick=()=>req('claimPetCare',{},d.name+' 來陪你玩了！','🐾','jump');
+ const pr=document.getElementById('parentResetCare');if(pr)pr.onclick=async()=>{const pin=prompt('家長密碼：補玩今日 5 分鐘');if(pin===PARENT_PIN){const r=await req('resetPetCareToday',{parentPin:pin});if(r&&r.ok)await req('claimPetCare',{},d.name+' 來陪你玩了！','🐾','jump')}else if(pin!==null)toast('家長密碼不正確')};
+ document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{const a=actions.find(x=>x[0]===b.dataset.action);req('petAction',{actionType:a[0]},d.name+' '+a[2],a[3],a[4])});
+ document.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>startGame(b.dataset.game));
+ document.querySelectorAll('[data-trick]').forEach(b=>b.onclick=()=>req('petAction',{actionType:'train',trick:b.dataset.trick},d.name+' 練習「'+b.dataset.trick+'」！','⭐','spin'));
+ document.querySelectorAll('[data-decor]').forEach(b=>b.onclick=()=>req('petAction',{actionType:'buyDecor',itemKey:b.dataset.decor},'新裝飾放進小屋了！','🏠','jump'));
+ document.querySelectorAll('[data-ward]').forEach(b=>b.onclick=()=>{const k=b.dataset.ward,owned=(pet.wardrobeOwned||[]).includes(k);req('petAction',{actionType:owned?'equip':'buyWardrobe',itemKey:k},owned?d.name+' 換好造型了！':'新配件到手！','🎀','spin')});
+ const adopt=document.getElementById('adopt');if(adopt)adopt.onclick=()=>req('petAction',{actionType:'adopt',species:'cat',name:document.getElementById('adoptName').value.trim()||'新朋友'},'新朋友來了！','🎉','jump');
+ document.getElementById('diaryBtn').onclick=()=>req('petAction',{actionType:'diary',text:document.getElementById('diary').value.trim()},'小日記存好了！','📖','wiggle');
+ document.getElementById('resetFirst').onclick=async()=>{const pin=prompt('家長密碼：重置第一隻');if(pin===PARENT_PIN)await req('resetFirstPet',{parentPin:pin});else if(pin!==null)toast('家長密碼不正確')};
+ renderGame();
+}
+function finishGame(){const g=game.type;game=null;req('petAction',{actionType:'game',game:g},'遊戲完成，太棒了！','⭐','jump')}
+function startGame(type){const d=dog();if(type==='躲貓貓'){game={type,hidden:Math.floor(Math.random()*6),tries:0,found:false};message=d.name+' 躲起來了，找找看！'}else if(type==='記憶翻牌'){game={type,icons:['🍓','⭐','🎀','🍓','⭐','🎀'].sort(()=>Math.random()-.5),open:[],matched:[],lock:false};message='翻出三組一樣的圖案！'}else{game={type,sequence:Array.from({length:4},()=>Math.floor(Math.random()*4)),input:[],showing:true,active:-1};message='先看燈光順序，再照著拍！'}render();if(type==='節奏拍手'){game.sequence.forEach((pad,i)=>{setTimeout(()=>{if(game){game.active=pad;renderGame()}},500+i*650);setTimeout(()=>{if(game){game.active=-1;renderGame()}},900+i*650)});setTimeout(()=>{if(game){game.showing=false;message='換你拍了！';render()}},500+game.sequence.length*650)}}
+function renderGame(){const area=document.getElementById('gameArea');if(!area||!game)return;const d=dog();let body='';
+ if(game.type==='躲貓貓'){const spots=[['🛋️','沙發後'],['⛺','帳篷裡'],['📚','書架旁'],['🪴','盆栽後'],['🛏️','床底下'],['🚪','門後面']];body='<div class="grid">'+spots.map(([icon,label],i)=>'<button class="action" data-spot="'+i+'" style="min-height:82px;font-size:30px">'+(game.found&&i===game.hidden?'🐾':icon)+'<br><small>'+label+'</small></button>').join('')+'</div><p class="muted">已找 '+game.tries+' 次</p>'}
+ else if(game.type==='記憶翻牌'){body='<div class="grid">'+game.icons.map((icon,i)=>{const shown=game.open.includes(i)||game.matched.includes(i);return '<button class="action" data-card="'+i+'" style="min-height:82px;font-size:32px">'+(shown?icon:'🐾')+'</button>'}).join('')+'</div><p class="muted">已配對 '+(game.matched.length/2)+'/3 組</p>'}
+ else{const pads=['🌸','⭐','🍀','💧'];body='<div class="grid" style="grid-template-columns:repeat(4,1fr)">'+pads.map((icon,i)=>'<button class="action" data-pad="'+i+'" '+(game.showing?'disabled':'')+' style="min-height:82px;font-size:32px;'+(game.active===i?'outline:4px solid #fff;transform:scale(1.08)':'')+'">'+icon+'</button>').join('')+'</div><p class="muted">'+(game.showing?'仔細看…':'已拍 '+game.input.length+'/4')+'</p>'}
+ area.innerHTML='<div class="card" style="margin-top:12px"><h2>🎲 '+game.type+'</h2>'+body+'<button class="action" id="closeGame">結束遊戲</button></div>';
+ document.getElementById('closeGame').onclick=()=>{game=null;render()};
+ area.querySelectorAll('[data-spot]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.spot);game.tries++;if(i===game.hidden){game.found=true;feedback('找到 '+d.name+' 了！','🎉','jump');render();setTimeout(finishGame,900)}else{message=['這裡沒有，好像聽到小小的笑聲…','再找找，尾巴剛剛晃了一下！','接近了，耳朵露出來了！'][Math.min(2,game.tries-1)];feedback(message,'👀','wiggle');render()}});
+ area.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.card);if(game.lock||game.open.includes(i)||game.matched.includes(i))return;game.open.push(i);chime();renderGame();if(game.open.length===2){const[a,c]=game.open;if(game.icons[a]===game.icons[c]){game.matched.push(a,c);game.open=[];feedback('配對成功！','⭐','jump');render();if(game.matched.length===6)setTimeout(finishGame,900)}else{game.lock=true;setTimeout(()=>{game.open=[];game.lock=false;renderGame()},750)}}});
+ area.querySelectorAll('[data-pad]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.pad);game.active=i;chime();renderGame();setTimeout(()=>{if(game){game.active=-1;renderGame()}},260);if(i!==game.sequence[game.input.length]){game.input=[];message='拍錯順序了，再試一次！';render();return}game.input.push(i);if(game.input.length===game.sequence.length){feedback('節奏全對，'+d.name+' 跟著跳舞！','🎵','spin');render();setTimeout(finishGame,900)}else renderGame()});
+}
+setInterval(()=>{if(pet&&pet.setupDone&&left()>=0)render()},30000);
+load();
+</script></body></html>

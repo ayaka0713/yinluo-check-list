@@ -1981,14 +1981,14 @@
         const pet = state.pet;
         const left = petCareSecondsLeft();
         const canCare = pet && pet.setupDone && pet.careUnlocked && (!pet.careClaimedToday || left > 0);
-        if (!pet || !pet.setupDone || canCare) { openPetModal(); return; }
+        if (!pet || !pet.setupDone || canCare) { location.href = 'pet.html'; return; }
         if (pet.careClaimedToday) {
           const pin = window.prompt('今天照顧時間已被開啟但還沒真正玩，家長可輸入密碼重置今日 5 分鐘：');
           if (pin === PARENT_PIN) {
             const reset = await petRequest('resetPetCareToday', { parentPin: pin });
             if (reset && reset.ok) {
               await petRequest('claimPetCare', {});
-              openPetModal();
+              location.href = 'pet.html';
             }
           }
           else if (pin !== null) showToast('家長密碼不正確，今天照顧時間維持休息中。', '🔒');
