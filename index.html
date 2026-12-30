@@ -1232,8 +1232,8 @@
             <p class="text-xs font-bold text-academy-muted mt-0.5">${status}</p>
             <p class="text-xs font-black text-academy-navy mt-1">⭐ ${Math.max(0, pet.stars)}　🍖 ${Math.max(0, pet.food)}　今日 ${pet.todayDoneCount}/${pet.todayEligibleCount} 項　本週達標 ${pet.week.qualifyingDays}/5 天</p>
           </div>
-          <button type="button" id="btnOpenPet" ${canCare || !pet.setupDone ? '' : 'disabled'}
-            class="min-h-[48px] px-3 sm:px-4 rounded-2xl text-xs sm:text-sm font-black shrink-0 transition ${canCare || !pet.setupDone ? 'bg-academy-navy text-amber-300 active:scale-95' : 'bg-stone-200 text-stone-500 cursor-not-allowed'}">
+          <button type="button" id="btnOpenPet" aria-disabled="${canCare || !pet.setupDone ? 'false' : 'true'}"
+            class="min-h-[48px] px-3 sm:px-4 rounded-2xl text-xs sm:text-sm font-black shrink-0 transition active:scale-95 ${canCare || !pet.setupDone ? 'bg-academy-navy text-amber-300' : 'bg-stone-200 text-stone-600'}">
             ${!pet.setupDone ? '迎接小動物' : left > 0 ? '繼續照顧' : pet.careClaimedToday ? '休息中' : pet.careUnlocked ? '照顧小動物 5 分鐘' : `還差 ${pet.remainingToUnlock} 項`}
           </button>
         </div>
@@ -1683,7 +1683,17 @@
 
       container.innerHTML = cards.join('');
       const btnOpenPet = document.getElementById('btnOpenPet');
-      if (btnOpenPet) btnOpenPet.addEventListener('click', openPetModal);
+      if (btnOpenPet) btnOpenPet.addEventListener('click', () => {
+        const pet = state.pet;
+        const left = petCareSecondsLeft();
+        const canCare = pet && pet.setupDone && pet.careUnlocked && (!pet.careClaimedToday || left > 0);
+        if (!pet || !pet.setupDone || canCare) { openPetModal(); return; }
+        if (pet.careClaimedToday) {
+          showToast('今天的 5 分鐘照顧已完成，小動物休息中，明天再來喔！', '🌙');
+        } else {
+          showToast(`還差 ${pet.remainingToUnlock} 項檢核，完成滿 5 項就能照顧小動物 5 分鐘！`, '🐾');
+        }
+      });
       const btnPetRetry = document.getElementById('btnPetRetry');
       if (btnPetRetry) btnPetRetry.addEventListener('click', () => loadPetState(false));
 
