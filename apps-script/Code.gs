@@ -28,7 +28,8 @@ var PET_STATE_HEADERS = ['鍵', '狀態JSON', '更新時間'];
 var PET_LEDGER_HEADERS = ['紀錄編號', '日期', '類型', '任務', '星星', '食物', '有效', '建立時間', '更新時間', '備註'];
 var PET_START_DATE = '2026/12/29';
 var PET_CARE_MINUTES = 5;
-var PET_UNLOCK_ITEMS = 5;
+var PET_UNLOCK_ITEMS = 3;
+var PET_WEEKLY_QUALIFY_ITEMS = 5;
 
 var TASK_CATALOG = {
   sat_zh: { label: '國文講義（週六）', subject: '國文', online: false },
@@ -103,16 +104,16 @@ function dispatchRequest_(action, payload, params) {
   params = params || {};
 
   if (!action || action === 'health') {
-    return { ok: true, service: 'yinluo-exam', date: todaySlash_(), version: '2026-12-29-pet-dog-v1' };
+    return { ok: true, service: 'yinluo-exam', date: todaySlash_(), version: '2026-12-30-pet-care-3-v6' };
   }
-  if (action === 'getDailyState') return withLock_(function () { return { ok: true, day: getDailyState_(payload.date || params.date) }; });
+  if (action === 'getDailyState') return { ok: true, day: getDailyState_(payload.date || params.date) };
   if (action === 'getWeekState' || action === 'getChecklist') {
-    return withLock_(function () {
+    return (function () {
       var weekStart = payload.weekStart || params.weekStart || getSaturdaySlash_(todaySlash_());
       var days = [];
       for (var i = 0; i < 7; i++) days.push(getDailyState_(addDaysSlash_(weekStart, i)));
-      return { ok: true, weekStart: normalizeDate_(weekStart), days: days, records: days, pet: getPetState_() };
-    });
+      return { ok: true, weekStart: normalizeDate_(weekStart), days: days, records: days };
+    })();
   }
   if (action === 'syncDailyChecklist') return withLock_(function () { return { ok: true, day: syncDailyChecklist_(payload) }; });
   if (action === 'syncWeekChecklist' || action === 'syncChecklist') {
@@ -126,7 +127,7 @@ function dispatchRequest_(action, payload, params) {
   if (action === 'recordActivity') return withLock_(function () { return recordActivity_(payload); });
   if (action === 'claimDailyBonus') return withLock_(function () { return claimDailyBonus_(payload); });
   if (action === 'redeemReward') return withLock_(function () { return redeemReward_(payload); });
-  if (action === 'getPetState') return withLock_(function () { return { ok: true, pet: getPetState_() }; });
+  if (action === 'getPetState') return { ok: true, pet: getPetState_() };
   if (action === 'setupPet') return withLock_(function () { return setupPet_(payload); });
   if (action === 'claimPetCare') return withLock_(function () { return claimPetCare_(payload); });
   if (action === 'petAction') return withLock_(function () { return petAction_(payload); });
@@ -291,14 +292,12 @@ function ensureSheet_(ss, name, headers, widths) {
 }
 
 function getDailyState_(dateInput) {
-  setupSheets();
   var date = normalizeDate_(dateInput) || todaySlash_();
   var state = loadState_(date) || createEmptyState_(date);
   return publicState_(state);
 }
 
 function syncDailyChecklist_(payload) {
-  setupSheets();
   var date = normalizeDate_(payload.date) || todaySlash_();
   var state = loadState_(date) || createEmptyState_(date);
 
@@ -308,19 +307,40 @@ function syncDailyChecklist_(payload) {
   if (!state.requiredTaskIds.length) state.requiredTaskIds = requiredTaskIdsForDate_(date);
 
   var incomingTasks = payload.tasks || {};
+  var changedTaskIds = {};
+  (Array.isArray(payload.changedTaskIds) ? payload.changedTaskIds : []).forEach(function (taskId) {
+    changedTaskIds[String(taskId)] = true;
+  });
   Object.keys(incomingTasks).forEach(function (taskId) {
     if (!TASK_CATALOG[taskId]) return;
     var incoming = normalizeTaskState_(incomingTasks[taskId]);
     var existing = state.tasks[taskId];
-    if (!existing || incoming.updatedAt >= Number(existing.updatedAt || 0)) {
+    if (!existing) {
+      state.tasks[taskId] = incoming;
+      return;
+    }
+    var existingUpdatedAt = Number(existing.updatedAt || 0);
+    // 同步保護：舊頁面或整週重送不得把已完成項目洗掉。
+    // 只有使用者在新版前端明確取消勾選（changedTaskIds）時，才接受 done=false。
+    if (existing.done && !incoming.done && !changedTaskIds[taskId]) return;
+    if (incoming.updatedAt > existingUpdatedAt) {
+      state.tasks[taskId] = incoming;
+    } else if (incoming.updatedAt === existingUpdatedAt && incoming.done === !!existing.done) {
+      state.tasks[taskId] = incoming;
+    } else if (incoming.updatedAt === existingUpdatedAt && incoming.done && !existing.done) {
       state.tasks[taskId] = incoming;
     }
   });
 
-  if (payload.distractions !== undefined) state.distractions = Math.max(0, Number(payload.distractions || 0));
-  if (payload.estFinish !== undefined) state.estFinish = String(payload.estFinish || '');
-  if (payload.actFinish !== undefined) state.actFinish = String(payload.actFinish || '');
-  if (payload.note !== undefined) state.note = String(payload.note || '');
+  var incomingMetaUpdatedAt = Number(payload.metaUpdatedAt || payload.updatedAt || 0);
+  var existingMetaUpdatedAt = Number(state.metaUpdatedAt || 0);
+  if (incomingMetaUpdatedAt >= existingMetaUpdatedAt && (incomingMetaUpdatedAt > 0 || existingMetaUpdatedAt === 0)) {
+    if (payload.distractions !== undefined) state.distractions = Math.max(0, Number(payload.distractions || 0));
+    if (payload.estFinish !== undefined) state.estFinish = String(payload.estFinish || '');
+    if (payload.actFinish !== undefined) state.actFinish = String(payload.actFinish || '');
+    if (payload.note !== undefined) state.note = String(payload.note || '');
+    state.metaUpdatedAt = incomingMetaUpdatedAt;
+  }
   state.updatedAt = new Date().toISOString();
 
   saveState_(state);
@@ -525,7 +545,6 @@ function petBalances_() {
 function reconcilePetForDate_(date) {
   date = normalizeDate_(date);
   if (!date || date < PET_START_DATE) return;
-  setupSheets();
   var counts = petDayCounts_(date);
   counts.eligible.forEach(function (taskId) {
     var done = counts.doneIds.indexOf(taskId) >= 0;
@@ -540,7 +559,7 @@ function reconcilePetWeek_(weekStart) {
   var qualifying = 0;
   for (var i = 0; i < 7; i++) {
     var date = addDaysSlash_(weekStart, i);
-    if (date >= PET_START_DATE && petDayCounts_(date).doneCount >= PET_UNLOCK_ITEMS) qualifying++;
+    if (date >= PET_START_DATE && petDayCounts_(date).doneCount >= PET_WEEKLY_QUALIFY_ITEMS) qualifying++;
   }
   upsertPetLedger_('pet-week|' + weekStart, weekStart, '週達標', '', 5, 0, qualifying >= 5,
     '本週達 5 項天數 ' + qualifying + '/5');
@@ -549,7 +568,7 @@ function petWeekProgress_(weekStart) {
   var qualifying = 0;
   for (var i = 0; i < 7; i++) {
     var date = addDaysSlash_(weekStart, i);
-    if (date >= PET_START_DATE && petDayCounts_(date).doneCount >= PET_UNLOCK_ITEMS) qualifying++;
+    if (date >= PET_START_DATE && petDayCounts_(date).doneCount >= PET_WEEKLY_QUALIFY_ITEMS) qualifying++;
   }
   var ledger = petLedgerRows_();
   var qualifyingWeeks = ledger.filter(function (r) { return r.type === '週達標' && r.active; }).length;
@@ -559,9 +578,7 @@ function petWeekProgress_(weekStart) {
     nextAnimalWeekProgress: qualifyingWeeks % 3, nextAnimalWeeksNeeded: 3 };
 }
 function getPetState_() {
-  setupSheets();
   var today = todaySlash_();
-  reconcilePetForDate_(today);
   var pet = loadPetState_();
   var counts = petDayCounts_(today);
   var balances = petBalances_();
@@ -586,7 +603,8 @@ function setupPet_(payload) {
   var pet = loadPetState_();
   if (pet.setupDone && pet.pets.length) return { ok: true, alreadySetup: true, pet: getPetState_() };
   var name = String(payload.name || '').trim().slice(0, 12) || '小布丁';
-  pet.pets = [{ species: 'dog', name: name, coat: String(payload.coat || '奶油黃').slice(0, 12),
+  var species = ['dog','cat','rabbit','panda','fox'].indexOf(payload.species) >= 0 ? payload.species : 'dog';
+  pet.pets = [{ species: species, name: name, coat: String(payload.coat || '奶油黃').slice(0, 12),
     pattern: String(payload.pattern || '垂耳').slice(0, 12), stage: 1, xp: 0, happiness: 60,
     tricks: {}, acquiredVia: 'first', acquiredAt: todaySlash_() }];
   pet.activePetIndex = 0; pet.setupDone = true;
@@ -613,7 +631,7 @@ function claimPetCare_(payload) {
   pet.careDate = today;
   pet.careEndsAt = now + PET_CARE_MINUTES * 60 * 1000;
   savePetState_(pet);
-  upsertPetLedger_('pet-care|' + today, today, '照顧時段', '', 0, 0, true, '完成 5 項解鎖 5 分鐘');
+  upsertPetLedger_('pet-care|' + today, today, '照顧時段', '', 0, 0, true, '完成 3 項解鎖 5 分鐘');
   return { ok: true, alreadyClaimed: false, pet: getPetState_() };
 }
 function petAction_(payload) {
@@ -749,6 +767,7 @@ function createEmptyState_(date) {
     estFinish: '',
     actFinish: '',
     note: '',
+    metaUpdatedAt: 0,
     updatedAt: ''
   };
 }
@@ -764,6 +783,7 @@ function publicState_(state) {
     estFinish: state.estFinish || '',
     actFinish: state.actFinish || '',
     note: state.note || '',
+    metaUpdatedAt: Number(state.metaUpdatedAt || 0),
     unfinished: summary.unfinished,
     unfinishedText: summary.unfinishedText,
     onlineSummary: summary.onlineSummary,
