@@ -116,6 +116,39 @@
     }
     .pet-dog { font-size: 64px; line-height: 1; animation: petBob 1.6s ease-in-out infinite; }
     @keyframes petBob { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-5px) rotate(2deg); } }
+
+    .pet-room { position:relative; height:300px; overflow:hidden; border-radius:24px; border:3px solid #f2d5a0; background:linear-gradient(#ffe9c9 0 68%, #d9a066 68% 100%); box-shadow:inset 0 -18px 0 rgba(146,90,32,.12); }
+    .pet-room:before { content:''; position:absolute; left:0; right:0; bottom:31%; height:8px; background:#fff4df; box-shadow:0 2px 0 rgba(146,90,32,.18); }
+    .pet-window { position:absolute; left:22px; top:24px; width:104px; height:104px; border:8px solid #fff; border-radius:18px; background:linear-gradient(#bfe8ff,#e8fbff); box-shadow:0 4px 14px rgba(0,0,0,.12); overflow:hidden; }
+    .pet-window:before,.pet-window:after { content:''; position:absolute; background:#fff; }
+    .pet-window:before { left:50%; top:0; width:6px; height:100%; transform:translateX(-50%); }
+    .pet-window:after { top:50%; left:0; width:100%; height:6px; transform:translateY(-50%); }
+    .pet-sun { position:absolute; right:14px; top:12px; font-size:30px; animation:petBob 2.4s ease-in-out infinite; }
+    .pet-picture { position:absolute; right:26px; top:28px; width:76px; height:62px; border:6px solid #b7793f; border-radius:10px; background:linear-gradient(#fff7d6,#ffd6e7); display:flex; align-items:center; justify-content:center; font-size:30px; }
+    .pet-door { position:absolute; right:34px; bottom:0; width:72px; height:142px; border-radius:36px 36px 0 0; background:#8b5a2b; border:5px solid #6f421d; }
+    .pet-door:after { content:''; position:absolute; right:10px; top:68px; width:10px; height:10px; border-radius:50%; background:#ffd166; }
+    .pet-rug { position:absolute; left:50%; bottom:18px; width:230px; height:58px; transform:translateX(-50%); border-radius:50%; background:radial-gradient(ellipse,#fff1f2 0 38%,#fda4af 39% 62%,#fff7ed 63%); opacity:.95; }
+    .pet-bed { position:absolute; left:20px; bottom:22px; font-size:52px; filter:drop-shadow(0 4px 3px rgba(0,0,0,.18)); }
+    .pet-lamp { position:absolute; left:132px; bottom:78px; font-size:38px; }
+    .pet-plant { position:absolute; left:28px; bottom:112px; font-size:36px; }
+    .pet-books { position:absolute; right:116px; bottom:76px; font-size:38px; }
+    .pet-tent { position:absolute; left:96px; bottom:18px; font-size:58px; }
+    .pet-garden { position:absolute; right:8px; bottom:8px; font-size:34px; }
+    .pet-treehouse { position:absolute; left:8px; top:132px; font-size:44px; }
+    .pet-actor { position:absolute; left:50%; bottom:42px; transform:translateX(-50%); font-size:96px; line-height:1; z-index:3; cursor:pointer; filter:drop-shadow(0 8px 5px rgba(0,0,0,.2)); animation:petIdle 1.8s ease-in-out infinite; user-select:none; -webkit-tap-highlight-color:transparent; }
+    .pet-actor:active { transform:translateX(-50%) scale(.94); }
+    .pet-actor.pet-jump { animation:petJump .72s ease-in-out; }
+    .pet-actor.pet-spin { animation:petSpin .8s ease-in-out; }
+    .pet-actor.pet-wiggle { animation:petWiggle .7s ease-in-out; }
+    .pet-speech { position:absolute; left:50%; top:18px; transform:translateX(-50%); z-index:4; max-width:78%; background:#fff; color:#1e3a5f; border:2px solid #f2c879; border-radius:18px; padding:8px 12px; font-size:13px; font-weight:900; box-shadow:0 5px 16px rgba(0,0,0,.14); text-align:center; }
+    .pet-speech:after { content:''; position:absolute; left:50%; bottom:-9px; width:14px; height:14px; background:#fff; border-right:2px solid #f2c879; border-bottom:2px solid #f2c879; transform:translateX(-50%) rotate(45deg); }
+    .pet-effect { position:absolute; z-index:5; font-size:30px; pointer-events:none; animation:petFloat 1.15s ease-out forwards; }
+    .pet-accessory { position:absolute; left:50%; bottom:126px; transform:translateX(-18px); z-index:4; font-size:34px; pointer-events:none; }
+    @keyframes petIdle { 0%,100% { transform:translateX(-50%) translateY(0) rotate(-1deg); } 50% { transform:translateX(-50%) translateY(-7px) rotate(1deg); } }
+    @keyframes petJump { 0%,100% { transform:translateX(-50%) translateY(0) scale(1); } 35% { transform:translateX(-50%) translateY(-42px) scale(1.06) rotate(-5deg); } 65% { transform:translateX(-50%) translateY(-8px) scale(.96) rotate(4deg); } }
+    @keyframes petSpin { 0% { transform:translateX(-50%) rotate(0) scale(1); } 55% { transform:translateX(-50%) rotate(360deg) scale(1.08); } 100% { transform:translateX(-50%) rotate(360deg) scale(1); } }
+    @keyframes petWiggle { 0%,100% { transform:translateX(-50%) rotate(0); } 25% { transform:translateX(-58%) rotate(-8deg); } 55% { transform:translateX(-42%) rotate(8deg); } 80% { transform:translateX(-54%) rotate(-4deg); } }
+    @keyframes petFloat { 0% { opacity:0; transform:translateY(12px) scale(.7); } 20% { opacity:1; } 100% { opacity:0; transform:translateY(-72px) scale(1.25) rotate(12deg); } }
   </style>
 </head>
 <body class="font-sans antialiased min-h-screen pb-10">
@@ -1289,7 +1322,54 @@
       modal.classList.add('hidden'); modal.classList.remove('flex');
       clearInterval(state.petTimer); renderAll();
     }
+    function petImmediateFeedback(action, payload = {}) {
+      const pet = state.pet;
+      const dog = pet && pet.pets && pet.pets[pet.activePetIndex || 0];
+      const name = dog ? dog.name : '小動物';
+      const type = payload.actionType || action;
+      const lines = {
+        feed: [`${name} 開心吃東西！`, '🍖', 'pet-jump'],
+        pet: [`${name} 把頭靠過來了～`, '💗', 'pet-wiggle'],
+        walk: [`和 ${name} 出門探險！`, '🌳', 'pet-jump'],
+        bath: [`${name} 洗得香香的！`, '🫧', 'pet-wiggle'],
+        groom: [`${name} 的毛蓬蓬軟軟！`, '✨', 'pet-wiggle'],
+        train: [`${name} 練習「${payload.trick || '小技巧'}」！`, '⭐', 'pet-spin'],
+        game: [`和 ${name} 玩${payload.game || '遊戲'}！`, '🎲', 'pet-jump'],
+        buyDecor: ['新裝飾放進小屋了！', '🏠', 'pet-jump'],
+        buyWardrobe: ['新配件到手！', '🎀', 'pet-spin'],
+        equip: [`${name} 換好造型了！`, '✨', 'pet-spin'],
+        diary: ['小日記存好了！', '📖', 'pet-wiggle'],
+        claimPetCare: [`${name} 來陪你玩了！`, '🐾', 'pet-jump'],
+        setupPet: ['歡迎新朋友回家！', '🎉', 'pet-jump'],
+      };
+      const [text, icon, motion] = lines[type] || [`${name} 有反應了！`, '💗', 'pet-jump'];
+      state.petMessage = text;
+      const speech = document.getElementById('petSpeech');
+      if (speech) speech.textContent = text;
+      const actor = document.getElementById('petActor');
+      if (actor) {
+        actor.classList.remove('pet-jump', 'pet-spin', 'pet-wiggle');
+        void actor.offsetWidth;
+        actor.classList.add(motion);
+      }
+      const room = document.getElementById('petRoom');
+      if (room) {
+        for (let i = 0; i < 7; i++) {
+          const el = document.createElement('span');
+          el.className = 'pet-effect';
+          el.textContent = i % 2 ? icon : '💗';
+          el.style.left = `${38 + Math.random() * 28}%`;
+          el.style.bottom = `${92 + Math.random() * 36}px`;
+          el.style.animationDelay = `${i * 70}ms`;
+          room.appendChild(el);
+          setTimeout(() => el.remove(), 1500);
+        }
+      }
+      showToast(text, icon);
+      playSoftChime();
+    }
     async function petRequest(action, payload) {
+      petImmediateFeedback(action, payload || {});
       try {
         const data = await jsonpRequest(action, payload || {}, 60000);
         if (data.pet) state.pet = data.pet;
@@ -1341,7 +1421,7 @@
       const inCare = left > 0;
       const trickRows = (pet.tricks || []).map((trick) => {
         const pct = Math.min(100, Number((dog.tricks || {})[trick] || 0));
-        return `<button type="button" data-pet-trick="${escapeHtml(trick)}" ${inCare ? '' : 'disabled'} class="min-h-[44px] rounded-xl border border-academy-border bg-academy-bg px-2 text-xs font-black text-academy-navy disabled:opacity-40">${escapeHtml(trick)} ${pct >= 100 ? '✓' : pct + '%'}</button>`;
+        return `<button type="button" data-pet-trick="${escapeHtml(trick)}" ${inCare ? '' : 'disabled'} class="min-h-[44px] rounded-xl border border-academy-border bg-academy-bg px-2 text-xs font-black text-academy-navy disabled:opacity-40 active:scale-95 transition">${escapeHtml(trick)} ${pct >= 100 ? '✓' : pct + '%'}</button>`;
       }).join('');
       const decorRows = Object.keys(pet.decorCatalog || {}).map((key) => {
         const item = pet.decorCatalog[key]; const owned = (pet.decorOwned || []).includes(key);
@@ -1353,9 +1433,24 @@
       }).join('');
       const diaryRows = (pet.diary || []).slice(0, 5).map((d) => `<li class="text-xs font-bold text-academy-muted">${escapeHtml(d.date)}｜${escapeHtml(d.text)}</li>`).join('');
       const petTabs = pet.pets.map((item, idx) => `<button type="button" data-pet-switch="${idx}" class="min-h-[40px] px-3 rounded-xl text-xs font-black ${idx === (pet.activePetIndex || 0) ? 'bg-academy-navy text-white' : 'bg-academy-bg text-academy-navy border border-academy-border'}">${escapeHtml(item.name)}</button>`).join('');
+      const decorIcons = { cushion:'🛋️', rug:'🟠', lamp:'🪔', plant:'🪴', bookshelf:'📚', tent:'⛺', garden:'🌷', treehouse:'🌳' };
+      const decorClasses = { cushion:'pet-bed', rug:'pet-rug', lamp:'pet-lamp', plant:'pet-plant', bookshelf:'pet-books', tent:'pet-tent', garden:'pet-garden', treehouse:'pet-treehouse' };
+      const ownedDecorHTML = (pet.decorOwned || []).filter((key) => key !== 'rug').map((key) =>
+        `<span class="${decorClasses[key] || 'pet-plant'}" title="${escapeHtml((pet.decorCatalog[key] || {}).name || key)}">${decorIcons[key] || '✨'}</span>`).join('');
+      const accessoryIcons = { bow:'🎀', scarf:'🧣', hat:'🎩', glasses:'👓', cape:'🦸' };
       box.innerHTML = `<div class="space-y-4">
-        <section class="rounded-3xl bg-gradient-to-b from-sky-100 to-emerald-50 border border-emerald-200 p-4 text-center">
-          <div class="pet-dog">${petDogEmoji(pet)}</div>
+        <section class="rounded-3xl bg-gradient-to-b from-amber-50 to-emerald-50 border border-emerald-200 p-3 sm:p-4 text-center">
+          <div class="pet-room" id="petRoom" aria-label="${escapeHtml(dog.name)} 的小屋">
+            <div class="pet-window"><span class="pet-sun">☀️</span></div>
+            <div class="pet-picture">🌈</div>
+            <div class="pet-door"></div>
+            <div class="pet-rug"></div>
+            <span class="pet-bed">🛏️</span>
+            ${ownedDecorHTML}
+            <div class="pet-speech" id="petSpeech">${escapeHtml(state.petMessage || `我是${dog.name}，點點我或選一個互動吧！`)}</div>
+            ${pet.equipped && accessoryIcons[pet.equipped] ? `<span class="pet-accessory">${accessoryIcons[pet.equipped]}</span>` : ''}
+            <button type="button" class="pet-actor" id="petActor" aria-label="摸摸${escapeHtml(dog.name)}">${petDogEmoji(pet)}</button>
+          </div>
           <h3 class="text-lg font-black text-academy-navy mt-1">${escapeHtml(dog.name)}</h3>
           <p class="text-xs font-bold text-academy-muted">${escapeHtml(dog.coat)}・${escapeHtml(dog.pattern)}・成長階段 ${dog.stage}・經驗 ${dog.xp}・開心 ${dog.happiness}/100</p>
           <p class="text-sm font-black text-academy-navy mt-2">⭐ ${Math.max(0, pet.stars)}　🍖 ${Math.max(0, pet.food)}　🎟️ 相遇券 ${pet.week.tickets}</p>
@@ -1368,10 +1463,10 @@
         <section><h3 class="text-sm font-black text-academy-navy mb-2">照顧互動（照顧時間內）</h3>
           <div class="grid grid-cols-3 gap-2">
             ${[['feed','🍖 餵食'],['pet','🤲 摸摸'],['walk','🌳 散步探險'],['bath','🛁 洗澡'],['groom','🪮 梳毛'],['endCare','🌙 結束休息']].map(([a,label]) =>
-              `<button type="button" data-pet-action="${a}" ${inCare || a === 'endCare' ? '' : 'disabled'} class="min-h-[48px] rounded-2xl bg-academy-bg border border-academy-border text-xs sm:text-sm font-black text-academy-navy disabled:opacity-40">${label}</button>`).join('')}
+              `<button type="button" data-pet-action="${a}" ${inCare || a === 'endCare' ? '' : 'disabled'} class="min-h-[48px] rounded-2xl bg-academy-bg border border-academy-border text-xs sm:text-sm font-black text-academy-navy disabled:opacity-40 active:scale-95 transition">${label}</button>`).join('')}
           </div>
           <div class="grid grid-cols-3 gap-2 mt-2">
-            ${['躲貓貓','記憶翻牌','節奏拍手'].map((game) => `<button type="button" data-pet-game="${game}" ${inCare ? '' : 'disabled'} class="min-h-[44px] rounded-2xl bg-amber-50 border border-amber-200 text-xs font-black text-amber-900 disabled:opacity-40">🎲 ${game}</button>`).join('')}
+            ${['躲貓貓','記憶翻牌','節奏拍手'].map((game) => `<button type="button" data-pet-game="${game}" ${inCare ? '' : 'disabled'} class="min-h-[44px] rounded-2xl bg-amber-50 border border-amber-200 text-xs font-black text-amber-900 disabled:opacity-40 active:scale-95 transition">🎲 ${game}</button>`).join('')}
           </div></section>
         <section><h3 class="text-sm font-black text-academy-navy mb-2">訓練小技巧</h3><div class="grid grid-cols-4 gap-2">${trickRows}</div></section>
         <section><h3 class="text-sm font-black text-academy-navy mb-2">小屋裝飾</h3><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${decorRows}</div></section>
@@ -1391,6 +1486,11 @@
       </div>`;
       const claim = document.getElementById('btnClaimPetCare');
       if (claim) claim.addEventListener('click', () => petRequest('claimPetCare', {}));
+      const actor = document.getElementById('petActor');
+      if (actor) actor.addEventListener('click', () => {
+        if (petCareSecondsLeft() > 0) petRequest('petAction', { actionType: 'pet' });
+        else petImmediateFeedback('pet', { actionType: 'pet' });
+      });
       box.querySelectorAll('[data-pet-action]').forEach((btn) => btn.addEventListener('click', () =>
         petRequest('petAction', { actionType: btn.dataset.petAction })));
       box.querySelectorAll('[data-pet-game]').forEach((btn) => btn.addEventListener('click', () =>
