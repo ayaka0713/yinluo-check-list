@@ -505,6 +505,7 @@
       petLoading: false,
       petTimer: null,
       petMessage: '',
+      petGame: null,
     };
 
     /*************************************************************************
@@ -1427,6 +1428,101 @@
         return null;
       }
     }
+    function finishPetGame(game) {
+      state.petGame = null;
+      petRequest('petAction', { actionType: 'game', game });
+    }
+    function startPetGame(game) {
+      const dog = state.pet.pets[state.pet.activePetIndex || 0];
+      if (game === '躲貓貓') {
+        state.petGame = { type: game, hidden: Math.floor(Math.random() * 6), tries: 0, found: false };
+        state.petMessage = `${dog.name} 躲起來了，找找看牠在哪裡？`;
+      } else if (game === '記憶翻牌') {
+        const icons = ['🍓','⭐','🎀','🍓','⭐','🎀'].sort(() => Math.random() - .5);
+        state.petGame = { type: game, icons, open: [], matched: [], lock: false };
+        state.petMessage = '翻出三組一樣的圖案！';
+      } else if (game === '節奏拍手') {
+        state.petGame = { type: game, sequence: Array.from({length:4}, () => Math.floor(Math.random() * 4)), input: [], showing: true, active: -1 };
+        state.petMessage = '先看燈光順序，再照著拍！';
+      }
+      renderPetModal();
+      if (game === '節奏拍手') {
+        state.petGame.sequence.forEach((pad, idx) => {
+          setTimeout(() => { if (state.petGame) { state.petGame.active = pad; renderPetGameArea(); } }, 500 + idx * 650);
+          setTimeout(() => { if (state.petGame) { state.petGame.active = -1; renderPetGameArea(); } }, 900 + idx * 650);
+        });
+        setTimeout(() => { if (state.petGame) { state.petGame.showing = false; state.petMessage = '換你拍了！'; renderPetModal(); } }, 500 + state.petGame.sequence.length * 650);
+      }
+    }
+    function renderPetGameArea() {
+      const area = document.getElementById('petGameArea');
+      const game = state.petGame;
+      if (!area) return;
+      if (!game) { area.innerHTML = ''; return; }
+      const dog = state.pet.pets[state.pet.activePetIndex || 0];
+      let body = '';
+      if (game.type === '躲貓貓') {
+        const spots = [['🛋️','沙發後'],['⛺','帳篷裡'],['📚','書架旁'],['🪴','盆栽後'],['🛏️','床底下'],['🚪','門後面']];
+        body = `<div class="grid grid-cols-3 gap-2">${spots.map(([icon,label],idx) =>
+          `<button type="button" data-hide-spot="${idx}" class="min-h-[72px] rounded-2xl bg-white border-2 border-amber-200 text-3xl active:scale-95 transition">${game.found && idx === game.hidden ? petDogEmoji(state.pet) : icon}<span class="block text-[11px] font-black text-academy-navy mt-1">${label}</span></button>`).join('')}</div>
+          <p class="text-xs font-bold text-academy-muted mt-2">已找 ${game.tries} 次，耳朵或尾巴可能會露出來喔。</p>`;
+      } else if (game.type === '記憶翻牌') {
+        body = `<div class="grid grid-cols-3 gap-2">${game.icons.map((icon,idx) => {
+          const shown = game.open.includes(idx) || game.matched.includes(idx);
+          return `<button type="button" data-memory-card="${idx}" class="min-h-[72px] rounded-2xl border-2 text-3xl active:scale-95 transition ${shown ? 'bg-amber-50 border-amber-300' : 'bg-academy-navy border-academy-navy text-amber-300'}">${shown ? icon : '🐾'}</button>`;
+        }).join('')}</div><p class="text-xs font-bold text-academy-muted mt-2">已配對 ${game.matched.length / 2}/3 組</p>`;
+      } else if (game.type === '節奏拍手') {
+        const pads = [['🌸','bg-pink-200'],['⭐','bg-amber-200'],['🍀','bg-emerald-200'],['💧','bg-sky-200']];
+        body = `<div class="grid grid-cols-4 gap-2">${pads.map(([icon,color],idx) =>
+          `<button type="button" data-rhythm-pad="${idx}" ${game.showing ? 'disabled' : ''} class="min-h-[72px] rounded-3xl border-4 text-3xl active:scale-90 transition ${color} ${game.active === idx ? 'border-academy-navy scale-110 shadow-xl' : 'border-white'}">${icon}</button>`).join('')}</div>
+          <p class="text-xs font-bold text-academy-muted mt-2">${game.showing ? '仔細看…' : `已拍 ${game.input.length}/4`}</p>`;
+      }
+      area.innerHTML = `<div class="rounded-3xl border-2 border-amber-200 bg-amber-50 p-3">
+        <div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-sm font-black text-academy-navy">🎲 ${game.type}</h3>
+        <button type="button" id="btnClosePetGame" class="min-h-[36px] px-3 rounded-xl bg-white text-xs font-black text-academy-muted">結束遊戲</button></div>${body}</div>`;
+      document.getElementById('btnClosePetGame').addEventListener('click', () => { state.petGame = null; renderPetGameArea(); });
+      area.querySelectorAll('[data-hide-spot]').forEach((btn) => btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.hideSpot); game.tries++;
+        if (idx === game.hidden) {
+          game.found = true; state.petMessage = `找到 ${dog.name} 了！牠開心地跳出來！`;
+          petImmediateFeedback('game', { actionType:'game', game:game.type }); renderPetModal();
+          setTimeout(() => finishPetGame(game.type), 900);
+        } else {
+          state.petMessage = ['這裡沒有，好像聽到小小的笑聲…','再找找，尾巴剛剛晃了一下！','接近了，耳朵露出來了！'][Math.min(2, game.tries - 1)];
+          petImmediateFeedback('pet', { actionType:'pet' }); renderPetModal();
+        }
+      }));
+      area.querySelectorAll('[data-memory-card]').forEach((btn) => btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.memoryCard);
+        if (game.lock || game.open.includes(idx) || game.matched.includes(idx)) return;
+        game.open.push(idx); playSoftChime(); renderPetGameArea();
+        if (game.open.length === 2) {
+          const [a,b] = game.open;
+          if (game.icons[a] === game.icons[b]) {
+            game.matched.push(a,b); game.open = []; state.petMessage = '配對成功！';
+            petImmediateFeedback('game', { actionType:'game', game:game.type }); renderPetModal();
+            if (game.matched.length === 6) setTimeout(() => finishPetGame(game.type), 900);
+          } else {
+            game.lock = true;
+            setTimeout(() => { game.open = []; game.lock = false; renderPetGameArea(); }, 750);
+          }
+        }
+      }));
+      area.querySelectorAll('[data-rhythm-pad]').forEach((btn) => btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.rhythmPad);
+        game.active = idx; playSoftChime(); renderPetGameArea();
+        setTimeout(() => { if (state.petGame) { state.petGame.active = -1; renderPetGameArea(); } }, 260);
+        if (idx !== game.sequence[game.input.length]) {
+          game.input = []; state.petMessage = '拍錯順序了，再試一次！'; renderPetModal(); return;
+        }
+        game.input.push(idx);
+        if (game.input.length === game.sequence.length) {
+          state.petMessage = `節奏全對，${dog.name} 跟著跳舞！`;
+          petImmediateFeedback('game', { actionType:'game', game:game.type }); renderPetModal();
+          setTimeout(() => finishPetGame(game.type), 900);
+        } else renderPetGameArea();
+      }));
+    }
     function renderPetModal() {
       const box = document.getElementById('petModalContent');
       const pet = state.pet;
@@ -1522,6 +1618,7 @@
           <div class="grid grid-cols-3 gap-2 mt-2">
             ${['躲貓貓','記憶翻牌','節奏拍手'].map((game) => `<button type="button" data-pet-game="${game}" ${inCare ? '' : 'disabled'} class="min-h-[44px] rounded-2xl bg-amber-50 border border-amber-200 text-xs font-black text-amber-900 disabled:opacity-40 active:scale-95 transition">🎲 ${game}</button>`).join('')}
           </div></section>
+        <section id="petGameArea"></section>
         <section><h3 class="text-sm font-black text-academy-navy mb-2">訓練小技巧</h3><div class="grid grid-cols-4 gap-2">${trickRows}</div></section>
         <section><h3 class="text-sm font-black text-academy-navy mb-2">小屋裝飾</h3><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${decorRows}</div></section>
         <section><h3 class="text-sm font-black text-academy-navy mb-2">換裝配件</h3><div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${wardrobeRows}</div></section>
@@ -1548,7 +1645,7 @@
       box.querySelectorAll('[data-pet-action]').forEach((btn) => btn.addEventListener('click', () =>
         petRequest('petAction', { actionType: btn.dataset.petAction })));
       box.querySelectorAll('[data-pet-game]').forEach((btn) => btn.addEventListener('click', () =>
-        petRequest('petAction', { actionType: 'game', game: btn.dataset.petGame })));
+        startPetGame(btn.dataset.petGame)));
       box.querySelectorAll('[data-pet-trick]').forEach((btn) => btn.addEventListener('click', () =>
         petRequest('petAction', { actionType: 'train', trick: btn.dataset.petTrick })));
       box.querySelectorAll('[data-pet-decor]').forEach((btn) => btn.addEventListener('click', () =>
@@ -1563,6 +1660,7 @@
         petRequest('petAction', { actionType: 'switchPet', index: Number(btn.dataset.petSwitch) })));
       document.getElementById('btnPetDiary').addEventListener('click', () =>
         petRequest('petAction', { actionType: 'diary', text: document.getElementById('petDiaryInput').value }));
+      renderPetGameArea();
       const adopt = document.getElementById('btnAdoptPet');
       if (adopt) adopt.addEventListener('click', () => petRequest('petAction',
         { actionType: 'adopt', species: 'cat', name: document.getElementById('petAdoptName').value }));
