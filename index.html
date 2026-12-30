@@ -1967,14 +1967,20 @@
 
       container.innerHTML = cards.join('');
       const btnOpenPet = document.getElementById('btnOpenPet');
-      if (btnOpenPet) btnOpenPet.addEventListener('click', () => {
+      if (btnOpenPet) btnOpenPet.addEventListener('click', async () => {
         const pet = state.pet;
         const left = petCareSecondsLeft();
         const canCare = pet && pet.setupDone && pet.careUnlocked && (!pet.careClaimedToday || left > 0);
         if (!pet || !pet.setupDone || canCare) { openPetModal(); return; }
         if (pet.careClaimedToday) {
           const pin = window.prompt('今天照顧時間已被開啟但還沒真正玩，家長可輸入密碼重置今日 5 分鐘：');
-          if (pin === PARENT_PIN) petRequest('resetPetCareToday', { parentPin: pin });
+          if (pin === PARENT_PIN) {
+            const reset = await petRequest('resetPetCareToday', { parentPin: pin });
+            if (reset && reset.ok) {
+              await petRequest('claimPetCare', {});
+              openPetModal();
+            }
+          }
           else if (pin !== null) showToast('家長密碼不正確，今天照顧時間維持休息中。', '🔒');
         } else {
           showToast(`還差 ${pet.remainingToUnlock} 項檢核，完成滿 3 項就能照顧小動物 5 分鐘！`, '🐾');
