@@ -725,6 +725,8 @@
         completedAt: nextDone ? String(options.completedAt || nowTimeHHMM()) : '',
         source: normalizeTaskSource(source, previous.source || 'manual'),
         updatedAt: now,
+        last_pushed_updated_at: Math.max(0, Number(previous.last_pushed_updated_at || 0) || 0),
+        pending_sync: true,
       };
       if (field === 'pig_zh_done') day.pig_zh_source = badgeSourceFor(day.task_meta[field].source);
       if (field === 'pig_math_done') day.pig_math_source = badgeSourceFor(day.task_meta[field].source);
@@ -939,9 +941,15 @@
       const requiredTaskIds = getRequiredChecklistKeys(offset);
       const tasks = {};
 
+      const changedTaskIds = [];
       requiredTaskIds.forEach((taskId) => {
         const meta = day.task_meta[taskId] || {};
         const done = !!day[taskId];
+        const updatedAt = Math.max(0, Number(meta.updatedAt || 0) || 0);
+        const lastPushedUpdatedAt = Math.max(0, Number(meta.last_pushed_updated_at || 0) || 0);
+        // 只送真正改過的項目，避免舊頁面整週重送時把雲端已完成洗掉。
+        if (!meta.pending_sync && updatedAt === lastPushedUpdatedAt) return;
+        changedTaskIds.push(taskId);
         const fallbackSource = taskId === 'pig_zh_done'
           ? day.pig_zh_source
           : taskId === 'pig_math_done'
@@ -952,7 +960,7 @@
           minutes: done ? (taskId === 'violin' ? 15 : Math.max(0, Number(meta.minutes || 0) || 0)) : 0,
           completedAt: done ? String(meta.completedAt || '') : '',
           source: normalizeTaskSource(meta.source, fallbackSource || 'manual'),
-          updatedAt: Math.max(0, Number(meta.updatedAt || 0) || 0),
+          updatedAt,
         };
       });
 
@@ -960,6 +968,7 @@
         date: ymdToSlash(ymd),
         weekday: def.label,
         requiredTaskIds,
+        changedTaskIds,
         tasks,
         distractions: Math.max(0, Number(day.distractions || 0) || 0),
         estFinish: String(day.est_finish || ''),
@@ -1000,6 +1009,8 @@
 
           if (localUpdatedAt > cloudUpdatedAt) {
             result.localNewer++;
+            localMeta.pending_sync = true;
+            local.task_meta[taskId] = localMeta;
             // 本機較新時保留勾選狀態，但補齊本機缺少的分鐘／完成時刻。
             let filled = false;
             if (!localMeta.minutes && Number(cloudTask.minutes || 0) > 0) {
@@ -1021,6 +1032,8 @@
             // 舊資料沒有時間戳時採「完成優先」，避免拉取把既有勾選洗掉。
             if (!cloudDone && local[taskId]) {
               result.localNewer++;
+              localMeta.pending_sync = true;
+              local.task_meta[taskId] = localMeta;
               return;
             }
           }
@@ -1032,6 +1045,8 @@
             completedAt: cloudDone ? String(cloudTask.completedAt || localMeta.completedAt || '') : '',
             source: normalizeTaskSource(cloudTask.source, localMeta.source || 'manual'),
             updatedAt: cloudUpdatedAt,
+            last_pushed_updated_at: cloudUpdatedAt,
+            pending_sync: false,
           };
           const changed = !!local[taskId] !== cloudDone
             || Number(localMeta.minutes || 0) !== nextMeta.minutes
@@ -1162,9 +1177,25 @@
 
     async function performPush(silent, weekStart, weekObj) {
       const days = DAY_DEFS.map((def) => buildDayPayload(def.offset, weekStart, weekObj));
+      const sentTasks = days.map((day) => ({
+        ymd: String(day.date || '').replace(/\//g, '-'),
+        tasks: Object.fromEntries(Object.entries(day.tasks || {}).map(([taskId, task]) => [taskId, Number(task.updatedAt || 0)])),
+      }));
       try {
         const data = await jsonpRequest('syncWeekChecklist', { days });
         if (data.pet) state.pet = data.pet;
+        sentTasks.forEach(({ ymd, tasks }) => {
+          const localDay = weekObj.days[ymd];
+          if (!localDay) return;
+          Object.entries(tasks).forEach(([taskId, sentUpdatedAt]) => {
+            const meta = localDay.task_meta[taskId] || {};
+            if (Number(meta.updatedAt || 0) === sentUpdatedAt) {
+              meta.last_pushed_updated_at = sentUpdatedAt;
+              meta.pending_sync = false;
+              localDay.task_meta[taskId] = meta;
+            }
+          });
+        });
         const applied = applyCloudDays(data.days, weekStart, weekObj);
         state.syncStatus = 'synced';
         state.settings.lastSyncAt = nowTimeHHMM();
@@ -1174,6 +1205,7 @@
         if (state.weekStart === weekStart) renderAll();
         else updateSyncUI();
         if (!silent) showToast('本週檢核已同步至試算表！', '☁️');
+        if (applied.localNewer > 0) schedulePush(weekStart, weekObj);
         return true;
       } catch (err) {
         state.syncStatus = 'error';
@@ -1219,10 +1251,10 @@
       const dog = pet.pets && pet.pets[pet.activePetIndex || 0];
       const left = petCareSecondsLeft();
       const canCare = pet.setupDone && pet.careUnlocked && (!pet.careClaimedToday || left > 0);
-      const status = !pet.setupDone ? '完成今天 5 項檢核，就能迎接你的小動物！'
+      const status = !pet.setupDone ? '完成今天 3 項檢核，就能迎接你的小動物！'
         : left > 0 ? `照顧時間進行中，還剩 ${formatTimer(left)}`
         : pet.careClaimedToday ? '今天的 5 分鐘照顧已完成，小動物休息中。'
-        : pet.careUnlocked ? '已集滿 5 項，可以照顧小動物 5 分鐘！'
+        : pet.careUnlocked ? '已集滿 3 項，可以照顧小動物 5 分鐘！'
         : `今天完成 ${pet.todayDoneCount} 項，還差 ${pet.remainingToUnlock} 項解鎖照顧時間。`;
       return `<section class="bg-gradient-to-r from-amber-50 via-white to-emerald-50 border-2 border-academy-amber rounded-3xl p-4 shadow-sm">
         <div class="flex items-center gap-3">
@@ -1237,7 +1269,7 @@
             ${!pet.setupDone ? '迎接小動物' : left > 0 ? '繼續照顧' : pet.careClaimedToday ? '休息中' : pet.careUnlocked ? '照顧小動物 5 分鐘' : `還差 ${pet.remainingToUnlock} 項`}
           </button>
         </div>
-        <p class="text-[11px] font-bold text-academy-muted mt-2">每完成 1 項 +1⭐ +1🍖；滿 5 項解鎖照顧；全主線完成再 +2⭐。21:30 結算算 1 項，22:00 熄燈不算。</p>
+        <p class="text-[11px] font-bold text-academy-muted mt-2">每完成 1 項 +1⭐ +1🍖；滿 3 項解鎖照顧；全主線完成再 +2⭐。21:30 結算算 1 項，22:00 熄燈不算。</p>
       </section>`;
     }
     function openPetModal() {
@@ -1691,7 +1723,7 @@
         if (pet.careClaimedToday) {
           showToast('今天的 5 分鐘照顧已完成，小動物休息中，明天再來喔！', '🌙');
         } else {
-          showToast(`還差 ${pet.remainingToUnlock} 項檢核，完成滿 5 項就能照顧小動物 5 分鐘！`, '🐾');
+          showToast(`還差 ${pet.remainingToUnlock} 項檢核，完成滿 3 項就能照顧小動物 5 分鐘！`, '🐾');
         }
       });
       const btnPetRetry = document.getElementById('btnPetRetry');
