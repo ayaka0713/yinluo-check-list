@@ -1630,6 +1630,10 @@
             <input id="petAdoptName" maxlength="12" placeholder="新朋友名字" class="min-h-[44px] rounded-xl border border-academy-border px-3 font-bold" />
             <button id="btnAdoptPet" type="button" class="min-h-[44px] px-4 rounded-xl bg-academy-green text-white text-xs font-black">用相遇券迎接小貓</button></div>` : ''}
         </section>
+        <section class="rounded-2xl border border-dashed border-academy-border p-3 flex items-center justify-between gap-2">
+          <div><p class="text-xs font-black text-academy-navy">家長控制</p><p class="text-[11px] font-bold text-academy-muted">重置第一隻，讓孩子自己選動物和取名字；星星、食物、裝飾保留。</p></div>
+          <button id="btnResetFirstPet" type="button" class="min-h-[44px] px-3 rounded-xl bg-white border border-academy-border text-xs font-black text-academy-navy shrink-0">重置第一隻</button>
+        </section>
         <section><h3 class="text-sm font-black text-academy-navy mb-2">小日記／紀念</h3>
           <div class="flex gap-2"><input id="petDiaryInput" maxlength="160" placeholder="今天和${escapeHtml(dog.name)}…" class="flex-1 min-h-[44px] rounded-xl border border-academy-border px-3 font-bold" />
           <button id="btnPetDiary" type="button" class="min-h-[44px] px-4 rounded-xl bg-academy-navy text-white text-xs font-black">存起來</button></div>
@@ -1661,6 +1665,12 @@
       document.getElementById('btnPetDiary').addEventListener('click', () =>
         petRequest('petAction', { actionType: 'diary', text: document.getElementById('petDiaryInput').value }));
       renderPetGameArea();
+      const resetFirst = document.getElementById('btnResetFirstPet');
+      if (resetFirst) resetFirst.addEventListener('click', async () => {
+        const pin = window.prompt('家長密碼：重置第一隻，讓吟珞自己選動物和取名字');
+        if (pin === PARENT_PIN) await petRequest('resetFirstPet', { parentPin: pin });
+        else if (pin !== null) showToast('家長密碼不正確，沒有重置。', '🔒');
+      });
       const adopt = document.getElementById('btnAdoptPet');
       if (adopt) adopt.addEventListener('click', () => petRequest('petAction',
         { actionType: 'adopt', species: 'cat', name: document.getElementById('petAdoptName').value }));
